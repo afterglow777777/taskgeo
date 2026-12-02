@@ -1,17 +1,5 @@
 # -*- coding: utf-8 -*-
-"""TaskGeo grasp back end: candidates -> windows -> rich network -> official
-analytic verdict -> rich patch ranking -> visibility -> pregrasp veto.
-
-Same algorithm, thresholds, budgets and model numerics as the frozen
-``rich_planner.ConnectedPlanner('R')``; only the execution is different (see
-README.md, section "等价性").  Typical use::
-
-    from taskgeo_backend import Backend
-    be = Backend.from_checkpoint('models/grasp_rich_R/final.pt', gripper='panda')
-    result = be.plan(points_world, camera_extrinsic=T_world_to_cam)
-    best = result.best            # None when nothing survives the veto
-    best.pose_world, best.width, best.score, best.tier
-"""
+"""TaskGeo grasp back end: generate candidates, infer scores in windows, evaluate analytic checks, rank patches, and check visibility and pregrasp constraints."""
 import copy
 import math
 import time

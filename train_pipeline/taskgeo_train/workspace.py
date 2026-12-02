@@ -1,9 +1,8 @@
-"""build_workspace: the generalised gripper_cheap_20261107/build_deploy.py.
+"""Prepare a gripper-specific workspace from the packaged November training sources.
 
-The frozen PGI source tree is copied and changed only through `rep` (exact-count text
-replacements) and JSON edits; every hash lock that covers a changed file is recomputed.
-With the gripper_cheap spec and the default TrainConfig the result is byte-identical to
-what build_deploy.py produces (tests/test_workspace.py).
+The builder applies exact-count source patches and records current digests in the
+generated workspace. The upstream source receipt preserves the hashes from before
+the release's English documentation and diagnostics edits.
 """
 from __future__ import annotations
 
@@ -312,18 +311,22 @@ def _build(spec, cfg, tmp, tag, src, gripper_json, geo_bytes, warnings, verbose)
     save(ME / "E60_CONFIG.json", e)
 
     r = load(ME / "reference_snapshot/GENERATOR_REFERENCE.json")
-    for f in ("inverse_pipeline.py", "solid_growth.py", "contact_core.py"):
+    for f in r["files"]:
         r["files"][f] = sha(ME / "reference_snapshot/generator" / f)
     r["patched_for"] = "%s %s" % (tag, "diversity patch v1" if cfg.diversity_patch else "friction follows gripper")
     save(ME / "reference_snapshot/GENERATOR_REFERENCE.json", r)
 
     l = load(ME / "SOURCE_LOCK.json")
+    generator_prefix = "gen_lite/panda/repo/"
     for k in l["sources"]:
         if k.endswith("/SOURCE_GENERATOR_CONFIG.json"):
             l["sources"][k] = sha(ME / "SOURCE_GENERATOR_CONFIG.json")
-        for f in ("inverse_pipeline.py", "solid_growth.py", "contact_core.py"):
-            if k.endswith("/gen_lite/panda/repo/" + f):
-                l["sources"][k] = sha(GR / "generator" / f)
+        elif k.startswith(generator_prefix):
+            l["sources"][k] = sha(GR / "generator" / k[len(generator_prefix):])
+        elif k.startswith("taskgeo_rich_contact_full_20261004_01a101bd/") and k.endswith(".py"):
+            packaged = tmp / k
+            if packaged.is_file():
+                l["sources"][k] = sha(packaged)
     save(ME / "SOURCE_LOCK.json", l)
 
     d = load(ME / "DERIVATION.json")

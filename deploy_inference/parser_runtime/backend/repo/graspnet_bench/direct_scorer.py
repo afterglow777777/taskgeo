@@ -1,35 +1,4 @@
-"""Stage-5 'direct' scorer for the GraspNet-1Billion test_novel run:
-pad-support verdict (grasp_metrics.pad_support_evaluate, via the same
-recipe window_pair.geometry_verdict(contact_model='pad') and
-realcad.common.pad_verdict use) on an SOR+MLS-denoised local window,
-gripper spec/criteria taken from configs/graspnet_eval.json.
-
-This module IMPORTS grasp_metrics.py / window_pair.py / rgi14_spec.py /
-realcad/common.py READ-ONLY (nothing here edits those files -- the task
-that produced this module was explicitly told not to touch them). It is
-the "direct" scorer: real pad-support geometry, not a placeholder and not
-a learned model, runnable tonight with zero checkpoints.
-
-Frame contract (load-bearing, verified against three independent sources
-that all agree): graspnet_bench.frames' canonical grasp frame (x=closing,
-y=pad width, z=approach, origin=TCP) is BYTE-IDENTICAL in convention to
-(a) rgi14_spec.CoreEnvelope's docstring ("夹爪坐标系...x = 闭合，y = 指垫
-横向，z = 接近"), (b) realcad/common.py's module docstring ("canonical
-GRASP frame (x = closing, y = pad width, z = approach, TCP at the
-origin)"), and (c) grasp_metrics.py's PAD_SIDES convention (side -1 = p1
-at local x=-w/2, side +1 = p2 at local x=+w/2). Because of this, the
-window graspnet_bench.pipeline hands to a Scorer (via
-frames.crop_local_window's default output) is ALREADY in the frame
-grasp_metrics/window_pair expect -- so this scorer builds an IDENTITY
-`gp` (R=eye(3), tcp=0) rather than re-deriving the world-frame pose, and
-the pad geometry never needs the grasp's real camera-frame R/tcp at all.
-
-Score formula: see score_from_pad_result (three tiers -- both pads
-certified, pads certified only on the observed side, the rest; within the
-certified tiers lower required friction ranks higher, as in the GraspNet
-convention s = 1.1 - mu).
-The score only ranks grasps; the OFFICIAL evaluator scores them downstream.
-"""
+"""Score grasp candidates from observed points with pad support and collision checks."""
 import math
 import os
 import sys

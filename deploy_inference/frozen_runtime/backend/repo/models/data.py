@@ -83,7 +83,7 @@ class PairDataset(Dataset):
             npz_files = sorted(glob.glob(os.path.join(root, "pairs", "*.npz")))
         if not npz_files:
             raise ValueError(
-                "在 {} 及其 pairs/ 子目录下都找不到 *.npz".format(root))
+                'No *.npz files found under {} or its pairs/ subdirectory'.format(root))
 
         # Validate the requested protocol up front. A partially generated
         # directory must fail before training, rather than fail midway through
@@ -230,13 +230,7 @@ class PairDataset(Dataset):
 
 
 def collate_fn(batch: List[Dict]) -> Dict:
-    """
-    成批堆叠。点数是**固定的**（生成端已经重采样到 n_input / n_target，
-    正是为了不让点数携带标签信息），所以直接 stack 成 (B,N,3) / (B,N)。
-
-    原实现返回 python list，下游不得不在 batch 内再套一层循环逐样本前向，
-    batch_size 实际恒为 1：既没有批并行，BatchNorm 的统计量也会退化。
-    """
+    """Stack the fixed-size observation and target tensors without a variable-length mask."""
     keys = ("points", "roles", "center", "scale",
             "target_points", "target_roles", "input_points", "T_world_from_grasp",
             "gt_points", "diffusion_target")

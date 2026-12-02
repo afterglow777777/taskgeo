@@ -13,8 +13,8 @@ a learned model, runnable tonight with zero checkpoints.
 Frame contract (load-bearing, verified against three independent sources
 that all agree): graspnet_bench.frames' canonical grasp frame (x=closing,
 y=pad width, z=approach, origin=TCP) is BYTE-IDENTICAL in convention to
-(a) rgi14_spec.CoreEnvelope's docstring ("夹爪坐标系...x = 闭合，y = 指垫
-横向，z = 接近"), (b) realcad/common.py's module docstring ("canonical
+(a) rgi14_spec.CoreEnvelope documentation (x closes, y spans the pad width,
+and z is the approach axis), (b) realcad/common.py's module docstring ("canonical
 GRASP frame (x = closing, y = pad width, z = approach, TCP at the
 origin)"), and (c) grasp_metrics.py's PAD_SIDES convention (side -1 = p1
 at local x=-w/2, side +1 = p2 at local x=+w/2). Because of this, the

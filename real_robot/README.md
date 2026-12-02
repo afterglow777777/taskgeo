@@ -11,7 +11,7 @@ This source release covers Platform 1 camera-based grasp selection, single-objec
 
 The sources were recovered from the robot workspace. The latest surviving sessions in that workspace date to 20 November 2026. Three sessions from that date fingerprint the shared `camtest.py` source and the selected gripper checkpoint. That match establishes the presence of the shared source in those sessions. The single-grasp and clearing wrappers are from the retrieved tree. No 29 November retest record was located that fingerprints these files.
 
-`SOURCE_SHA256.json` records hashes for the recovered original robot files where available and for all published adapter and example files. The publication copy relocates the robot deployment root and the TSDF runtime paths.
+`SOURCE_SHA256.json` records hashes for the recovered original robot files where available and for all published adapter and example files. The publication copy relocates the robot deployment root and the TSDF runtime paths. Its comments, documentation and operator messages are in English.
 
 ## External runtime
 
@@ -21,4 +21,4 @@ The redacted examples document configuration fields. Live use requires an indepe
 
 ## Checkpoint
 
-The historical Platform 1 checkpoint is the custom-gripper Rich30 model. Its original SHA-256 is `e049fb9b62cececc540bd58b62147307de068dce43d281dae06a671c006b7f0e`. Its planned location in the separate Hugging Face dataset is `weights/platform1_custom_gripper_rich30/`. The adapter expects a compatible deployment copy at `vendor/models/gripper_cheap/final.pt`, alongside the included gripper geometry. The publication checkpoint may have a different file hash due to metadata cleaning.
+The historical Platform 1 checkpoint is the custom-gripper Rich30 model. Its original SHA-256 is `e049fb9b62cececc540bd58b62147307de068dce43d281dae06a671c006b7f0e`. Its [Hugging Face dataset](https://huggingface.co/datasets/Afterglow777/taskgeo) path is `platform1/platform1.pt`. The adapter expects a compatible deployment copy at `vendor/models/gripper_cheap/final.pt`, alongside the included gripper geometry. The publication checkpoint may have a different file hash due to metadata cleaning.

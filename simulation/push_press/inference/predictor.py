@@ -11,10 +11,11 @@ APPROVED_SHA = {
     "bf32e48eb5de06c3ce663f44b6007e31ec841bf27e7366d318d0e98114ee690c",
     "bfcbc425835080081db327a067a41f9326a2347100e719ecf966364fad83089e",
 }
+# Execution-locked file hashes and their English release revisions.
 FROZEN_SOURCES = {
-    "rich_model.py": "00927ed847200cc8eaa1e33934fc339a68c6b1c4e64c26950b25a8632e610040",
-    "rich_inference.py": "cc606f23a25392dce28f9c542050172203a1fa5e503a85a2e6ef69aceb400803",
-    "backend/repo/models/taskgeo.py": "96b64a52924304bb82917f9e087ece20cf665f641ccd5f827d7b683b8e5867b5",
+    'rich_model.py': ('00927ed847200cc8eaa1e33934fc339a68c6b1c4e64c26950b25a8632e610040',),
+    'rich_inference.py': ('cc606f23a25392dce28f9c542050172203a1fa5e503a85a2e6ef69aceb400803', 'e59a8f6c98db0cc8c18b7612ae2e16be4fac26f10df3c64121a99b0f5a9cc6a4'),
+    'backend/repo/models/taskgeo.py': ('96b64a52924304bb82917f9e087ece20cf665f641ccd5f827d7b683b8e5867b5', '377caeaab36cb354befc0a6597ab3264278c7e398c04319e5c3456c8eb2676aa'),
 }
 
 
@@ -43,7 +44,7 @@ class TipPredictor:
 
         source = frozen_root()
         for relative, expected in FROZEN_SOURCES.items():
-            if sha256(source / relative) != expected:
+            if sha256(source / relative) not in expected:
                 raise RuntimeError(f"Archived push/press inference source mismatch: {relative}")
         setup()
         import rich_inference

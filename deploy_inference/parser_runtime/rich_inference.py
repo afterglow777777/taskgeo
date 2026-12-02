@@ -21,13 +21,13 @@ from taskgeo import (TaskGeoNet,scale_params,build_visibility_context,
 def infer_rich_items(model: TaskGeoNet, cfg: dict, items: Sequence[dict], device,
                 n_queries: int = 2048, keep_thresh: float = 0.5, surf_thresh: float = 0.8,
                 max_batch: int = 16, seed: int = 0) -> List[dict]:
-    """批量推理。items[i] 需要 points_grasp / query12 / view_dir_grasp，
-    可选 vis_state（callable(queries)->int8）、obs_spacing、seed。
+    """Run batch inference on tool-frame points, queries, and view rays.
 
-    流程：主干 + 观测头（按 n_input 分块）-> 第一轮查询（核心区 + 观测背后）
-    -> 第二轮在第一轮命中点附近加密 -> 门控 -> 组装。
-    门控是硬的：只有查询点状态 == VIS_UNKNOWN 才可能产出虚拟点，且位移后的
-    终点不能落进已知空（VIS_FREE），否则丢弃。
+    Each item requires points_grasp, query12, and view_dir_grasp.
+    Optional fields include vis_state, obs_spacing, and seed. The first
+    completion pass samples the local region and space behind the observation.
+    The second pass refines hits from the first. Queries require VIS_UNKNOWN,
+    and the displaced point must remain outside VIS_FREE.
     """
     model.eval()
     rules = cfg.get('scale_rules', {})
@@ -57,7 +57,7 @@ def infer_rich_items(model: TaskGeoNet, cfg: dict, items: Sequence[dict], device
         prepared.append(dict(P=P, q=q, vd=vd, rng=rng, prm=prm, vis=vis, chunks=chunks,
                              x=normalize_inputs(P, q, vd, ns) if len(P) else None))
 
-    # --- 主干 + 观测头 --------------------------------------------------------
+    # Backbone and observed-point heads
     jobs = [(i, c) for i, pr in enumerate(prepared) for c in range(len(pr['chunks']))]
     enc = {}
     keep_sum = [np.zeros(len(pr['P'])) for pr in prepared]
@@ -94,7 +94,7 @@ def infer_rich_items(model: TaskGeoNet, cfg: dict, items: Sequence[dict], device
                 np.add.at(contact_sum[i], ix, cp[b])
                 margin_sum[i] += ml[b]
                 margin_count[i] += 1
-            if c == 0:   # 查询头的上下文 = 第一块（与训练时 2048 点上下文一致）
+            if c == 0:  # Use the first chunk as query context, as in training.
                 enc[i] = (x[b, :, :3].clone(), cat[b].clone(), g[b].clone(), dm[b].clone())
 
     results = []
@@ -108,11 +108,11 @@ def infer_rich_items(model: TaskGeoNet, cfg: dict, items: Sequence[dict], device
             pr['contact_weight'] = contact_sum[i] / c[:, None]
             latent = margin_sum[i] / max(margin_count[i], 1.)
             pr['candidate_margin'] = np.sinh(np.clip(latent, -10, 10)) * np.asarray(model.margin_scales)
-        pr['vq'] = []   # 虚拟点：(位置, 置信度)
+        pr['vq'] = []  # Store virtual points with their confidences.
 
-    # --- 查询分支：两轮 ------------------------------------------------------
+    # Two completion passes
     def run_queries(batch_items: List[Tuple[int, np.ndarray]]):
-        """batch_items: [(item 索引, 查询点 (Q,3) 米)]，Q 相同。返回 [(prob, offset_m)]。"""
+        """Return probabilities and meter-valued offsets for equally sized query batches."""
         outs = []
         for s in range(0, len(batch_items), max_batch):
             part = batch_items[s:s + max_batch]
@@ -129,7 +129,7 @@ def infer_rich_items(model: TaskGeoNet, cfg: dict, items: Sequence[dict], device
 
     def gated(i, Q, prob):
         allow = np.asarray(prepared[i]['vis'](Q)) == VIS_UNKNOWN
-        return np.where(allow, prob, 0.0)     # 已知空 / 观测区：强制为 0，不经过网络
+        return np.where(allow, prob, 0.0)  # Gate queries outside unknown space.
 
     stage1 = []
     for i, pr in enumerate(prepared):
@@ -155,7 +155,7 @@ def infer_rich_items(model: TaskGeoNet, cfg: dict, items: Sequence[dict], device
     for (i, Q), (prob, off) in zip(stage2, s2_out):
         prepared[i]['vq'].append((Q, gated(i, Q, prob), off))
 
-    # --- 组装 ------------------------------------------------------------------
+    # Assemble results
     for i, pr in enumerate(prepared):
         P = pr['P']
         kp = pr['keep_prob']
@@ -166,7 +166,7 @@ def infer_rich_items(model: TaskGeoNet, cfg: dict, items: Sequence[dict], device
             sel = prob >= surf_thresh
             if sel.any():
                 V = Q[sel] + off[sel]
-                ok = np.asarray(pr['vis'](V)) != VIS_FREE   # 终点也不许进已知空
+                ok = np.asarray(pr['vis'](V)) != VIS_FREE  # Discard offsets ending in observed free space.
                 v_pts.append(V[ok])
                 v_conf.append(prob[sel][ok])
         V = np.concatenate(v_pts, axis=0)

@@ -87,9 +87,10 @@ def patch_reference():
 
 @lru_cache(None)
 def support_reference():
-    # Matched generating source, not the known-different local backend version.
+    # Archived generator SHA-256: 60e65d3131baa66066fd58b69ab194bca3e817b61996fddbc2d58e493422d00c
+    # Validate the English release copy before loading it.
     path = ROOT / "reference_snapshot/generator/grasp_metrics.py"
-    if hashlib.sha256(path.read_bytes()).hexdigest() != "60e65d3131baa66066fd58b69ab194bca3e817b61996fddbc2d58e493422d00c":
+    if hashlib.sha256(path.read_bytes()).hexdigest() != "94b24bb6ea98599c5d5c53cbb7a66222eee083bac9d2bb68f5beda4b4248a2d9":
         raise RuntimeError("Frozen support implementation changed")
     return load_path("_paradigm_grasp_metrics", path)
 

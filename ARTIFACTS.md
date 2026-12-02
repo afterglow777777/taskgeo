@@ -1,29 +1,21 @@
 # Checkpoints and data
 
-GitHub hosts the source code. A single Hugging Face **dataset** repository is planned for the weights and research data. The files and public access details will be added when that deposit is ready. Paths below are relative to a local snapshot of the dataset repository.
+Download the [TaskGeo dataset](https://huggingface.co/datasets/Afterglow777/taskgeo) from Hugging Face. It contains the three platform checkpoints, available evaluation and training records, and manuscript source values. The command below pins the data revision used with these instructions.
 
-## Checkpoint identity
+```bash
+hf download Afterglow777/taskgeo --repo-type dataset \
+  --revision 77ae6ce8a79d7728be7d401a7c832a1fdb9b5c7f --local-dir taskgeo-artifacts
+(cd taskgeo-artifacts && sha256sum -c SHA256SUMS)
+```
 
-| Profile | Inference weight path | Order of evidence |
+| Profile | Weight path | Data path |
 | --- | --- | --- |
-| Panda simulation | `weights/sim_panda_original_r60c/taskgeo_sim_panda_r60c.pt` | Original `bf32e48e…`, unified epoch 60. Matches the run locks for the PyBullet and Isaac grasp comparisons and the Isaac fingertip experiment. |
-| Platform 1, B601-RS and custom gripper | `weights/platform1_custom_gripper_rich30/taskgeo_platform1_custom_gripper_rich30.pt` | Original `e049fb9b…`, unified epoch 30. Bound to the Platform 1 deployment snapshot. |
-| Platform 2, Hans E03 and PGI-140-80 | `weights/platform2_pgi14080_rich30/taskgeo_platform2_pgi14080_rich30.pt` | Original `ef75b7eb…`, unified epoch 30. Bound to the training archive and historical on-robot planning. The published-scene logs do not support a per-action weight match. |
-| Panda scorer calibration | `weights/calibration/panda_geometry_e60.pt` | Geometry-head initialization dependency for the Panda grasp scorer. |
+| `sim` · Panda simulation | `sim/sim.pt` | `sim/data/` |
+| `platform1` · B601-RS and custom gripper | `platform1/platform1.pt` | `platform1/data/` |
+| `platform2` · Hans E03 and PGI-140-80 | `platform2/platform2.pt` | `platform2/data/` |
 
-Each hardware profile uses its matching `gripper.json` beside the weight file. The inference copies keep the original model tensors and inference settings. The dataset provenance index records the historical and packaged SHA-256s, geometry fingerprints and evidence scope. The full simulator lock still needs its original files.
+Each hardware planner needs the `gripper.json` beside its checkpoint. The Panda grasp planner also uses `sim/calibration.pt`. The benchmark source values grouped across platforms are in `shared/source_data/`. Shared simulation meshes and the offline grasping fixture are under `sim/assets/`.
 
-Fig. 4 head-clearance and insertion additionally use a task-specific continuation checkpoint. See the [task-constraint ledger](simulation/task_constraints/README.md) for those input identities.
+The artifact `provenance/checkpoint_provenance.json` records original and packaged SHA-256s and their scopes. The archived Panda file `bf32e48e…` matches the simulation grasp and fingertip run locks. The Platform 1 file `e049fb9b…` matches the deployment snapshot. The Platform 2 file `ef75b7eb…` matches its training archive and recorded on-site planning. The per-action weight identity for the published Platform 2 scenes remains unverified. Each inference copy preserves the original tensors. The archive's original byte-level solver lock needs the historical checkpoint. Fig. 4 head-clearance and insertion used a task-specific continuation checkpoint. See the [task-constraint ledger](simulation/task_constraints/README.md).
 
-## Data layout
-
-| Path | Content |
-| --- | --- |
-| `training/<model-id>/` | Training logs and split metadata, organized by simulation and hardware profiles. Training pair and label shards require separate verification before release. |
-| `evaluation/simulation/` | PyBullet and Isaac grasp outcomes, push and press records, and frozen task-constraint candidates. |
-| `evaluation/hardware/platform1_custom_gripper/` | Log-linked grasp actions. |
-| `evaluation/hardware/platform2_pgi14080/` | Available video-derived action records. |
-| `source_data/manuscript/` | Panel and table source values and cross-platform summaries. |
-| `shared/fixtures/` and `shared/panda_collision/` | Saved observations and versioned runtime mesh paths. Redistribution of original assets follows upstream terms. |
-
-Some original per-attempt records are missing. Four PyBullet setting cells are represented by aggregate counts, and Platform 2 scene summaries have mixed video and aggregate provenance. See [simulation](simulation/README.md) and [physical grasping](real_robot/README.md) for the corresponding checks.
+The training folders contain summaries and the available split metadata. Four PyBullet settings have aggregate counts. The available Platform 2 records include video-coded actions and scene summaries. See the [deposit coverage](https://huggingface.co/datasets/Afterglow777/taskgeo/blob/77ae6ce8a79d7728be7d401a7c832a1fdb9b5c7f/provenance/coverage.md) for the available files.

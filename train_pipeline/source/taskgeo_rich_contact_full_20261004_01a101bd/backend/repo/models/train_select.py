@@ -27,8 +27,8 @@ try:
 except Exception:
     pass
 
-# 让脚本既能从 workbuddy_v1/ 跑（python models/train_select.py），
-# 也能从 models/ 里跑，还能被当模块 import。
+
+
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -36,14 +36,7 @@ from data import make_loaders, synthetic_dataset, collate_fn
 
 
 class EdgeConv(nn.Module):
-    """
-    EdgeConv (DGCNN)。输入 (B, N, C)，邻接图由调用方预先算好并在各层之间复用。
-
-    与原始 DGCNN 的差异（刻意为之）：原版每层在**特征空间**重算 kNN，
-    这里固定用**空间**邻接图。理由有二：
-      1) 我们要学的正是"局部几何拓扑与操作的关系"，空间邻域才是那个归纳偏置；
-      2) 每层重算 cdist 在 CPU 上是主要开销，复用一次能省掉 2/3。
-    """
+    """EdgeConv with an externally computed neighborhood graph reused across layers."""
 
     def __init__(self, c_in: int, c_out: int):
         super().__init__()
@@ -57,7 +50,7 @@ class EdgeConv(nn.Module):
         """x: (B, N, C_in)   idx: (B, N, k)  ->  (B, N, C_out)"""
         B, N, C = x.shape
         k = idx.shape[-1]
-        # 批内偏移展平索引：绝不能让不同样本的点互为邻居
+
         offset = torch.arange(B, device=x.device).view(B, 1, 1) * N
         flat = (idx + offset).reshape(-1)
         nb = x.reshape(B * N, C)[flat].view(B, N, k, C)
@@ -67,23 +60,17 @@ class EdgeConv(nn.Module):
         return self.mlp(e).max(dim=-1)[0].permute(0, 2, 1).contiguous()
 
 
-#: kNN 分块的单块元素数上限，控制距离矩阵的峰值显存（~4 bytes/元素）。
+
 _KNN_MAX_ELEMS = 3e7
 
 
 def knn_graph(pos: torch.Tensor, k: int) -> torch.Tensor:
-    """
-    **逐样本**的 kNN 邻接图。pos (B,N,3) -> (B,N,k)。
-
-    原实现把 batch 展平成 (B*N,3) 再做 cdist，于是不同物体的点被连成了邻居，
-    而且距离矩阵变成 (B*N)^2（B=8、N=2048 时约 1 GB/层）。这里逐样本算，
-    矩阵是 (B,N,N)，语义也才正确。
-    """
+    """Build a k-nearest-neighbor graph independently for each sample."""
     B, N, _ = pos.shape
-    # 分块算。整批一次算会materialise (B,N,N) 的距离矩阵：B=32、N=2048 时
-    # 就是 536 MB，而且 torch 1.13 的 CUDA topk 在这个规模上会直接
-    # "illegal memory access"（实测 batch=24 正常、32 崩）。
-    # 分块之后峰值显存与 batch 解耦，大 batch 也能跑。
+
+
+
+
     chunk = max(1, int(_KNN_MAX_ELEMS // max(N * N, 1)))
     outs = []
     for i in range(0, B, chunk):
@@ -95,10 +82,7 @@ def knn_graph(pos: torch.Tensor, k: int) -> torch.Tensor:
 
 
 class SelectionNet(nn.Module):
-    """
-    逐点 5 类角色分类（0/1 接触面, 2 连接核, 3 阻挡, 4 外围）。
-    降维结果 = 预测角色 != 4 的点集。
-    """
+    """Predict five per-point roles. Roles 0–3 are retained and role 4 is excluded."""
 
     def __init__(
         self,
@@ -120,9 +104,9 @@ class SelectionNet(nn.Module):
         self.edge3 = EdgeConv(edge_dims[1], edge_dims[2])
         cat_dim = 64 + sum(edge_dims)
 
-        # 全局特征：对逐点特征做 max-pool，再广播回每个点。
-        # 原实现注释里写了 global max pooling 但实际没做，等于模型完全没有
-        # 全局上下文 —— 而"这块几何在整个窗口里算不算外围"本来就需要全局参照。
+
+
+
         self.global_mlp = nn.Sequential(
             nn.Conv1d(cat_dim, 256, 1, bias=False),
             nn.BatchNorm1d(256),
@@ -202,20 +186,7 @@ def class_weights_from_counts(class_counts: np.ndarray) -> np.ndarray:
 
 
 class SeededEpochSampler(Sampler):
-    """
-    确定性的、逐 epoch 重新抽样的无放回子集采样器。
-
-    用途双重：
-      --epoch-pairs：每个 epoch 从训练集里重新抽 N 个样本（调用方在每个 epoch
-      开始前调用 `set_epoch`，`__iter__` 据此换一个种子重新抽样）。
-      --val-pairs：验证集固定子集 -- 调用方永远不调用 `set_epoch`，所以
-      `epoch` 恒为 0，每次 `__iter__` 都抽出同一批索引，epoch 间可比。
-
-    没有直接用 `torch.utils.data.RandomSampler(replacement=False,
-    num_samples=N)`：该行为虽然新版 torch 支持，但依赖的是未在文档中承诺的
-    实现细节（"先做一次全排列再截断"），换 torch 版本可能悄悄变成有放回或
-    直接报错。这里自己实现，语义在所有 torch 版本上都一样。
-    """
+    """Sample a deterministic subset without replacement, with a fresh draw each epoch."""
 
     def __init__(self, data_source_len: int, num_samples: int, seed: int):
         self.n = int(data_source_len)
@@ -236,14 +207,7 @@ class SeededEpochSampler(Sampler):
 
 
 def build_lr_lambda(warmup_steps: int, total_steps: int, min_lr_ratio: float, schedule: str):
-    """
-    返回一个 step -> lr 乘子的函数，交给 `torch.optim.lr_scheduler.LambdaLR`。
-
-    warmup_steps 步内从 0.1x 线性升到 1.0x（如果 warmup_steps<=0 则跳过）；
-    之后 schedule=="constant" 恒为 1.0x，schedule=="cosine" 余弦退火到
-    min_lr_ratio，且**在最后一步（step=total_steps-1）精确落到 min_lr_ratio**，
-    而不是渐近逼近 -- 这样最后一个 epoch 的 lr 是可预测的。
-    """
+    """Return the per-step learning-rate multiplier for LambdaLR."""
     total_steps = max(int(total_steps), 1)
     warmup_steps = max(0, min(int(warmup_steps), total_steps))
 
@@ -260,19 +224,7 @@ def build_lr_lambda(warmup_steps: int, total_steps: int, min_lr_ratio: float, sc
 
 
 def _run_epoch(model, loader, criterion, optimizer, device, train, scheduler=None):
-    """
-    跑一个 epoch。训练与验证共用同一套前向/统计，避免两份代码算出不同口径。
-
-    注意 batch 是**真的成批**的：(B,N,3) 一次前向、一次反传。原实现在 batch
-    内又套了一层 `for points, roles in zip(...)`，等于 batch_size 恒为 1，
-    既拿不到批并行，也让 BatchNorm 的统计量退化。
-
-    confusion 的边长取自 model.num_classes，而不是硬编码 5：--label gt 模式下
-    只有 2 类（keep/discard），硬编码会把 truth*5+pred 的索引算错。
-
-    scheduler（如提供）按**迭代**步进，只在 train=True 时步进 -- 验证/测试
-    过一遍数据不该消耗学习率日程的步数。
-    """
+    """Run one training or validation epoch with shared metric definitions."""
     model.train(train)
     total_loss, n_batch = 0.0, 0
     nc = model.num_classes
@@ -352,18 +304,7 @@ def _geo_agg(records: List[Dict]) -> Dict:
 def geometric_test_eval(model, test_ds, device, num_classes: int,
                          max_pairs: int, seed: int,
                          eps_mm: float = _GEO_EPS_MM) -> Dict:
-    """
-    在 TEST split 上，以「抓取系坐标系、米制」重新评估 config A 的几何质量，
-    使其可与直接生成点的模型在同一因果 GT 上比较。
-
-    kept = 预测类别 != 最后一类（与 5 类 role / 2 类 gt 两种模式通用，
-    "discard"/"outer" 恒为最后一类，见 SelectionNet 类文档与
-    viz_predictions.predict_config_a 的同一约定）。
-
-    role 模式下这衡量的是"role 定义的 keep 集合与因果 GT 的关系"，不是
-    直接对 GT 训练出来的几何精度 -- 两种 label 模式都跑这个评估，报告里要
-    分清楚。
-    """
+    """Evaluate geometry on the test split in the grasp frame, using metres."""
     n = len(test_ds)
     n_sample = n if not max_pairs or max_pairs <= 0 else min(int(max_pairs), n)
     rng = np.random.RandomState(seed)

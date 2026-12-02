@@ -1,36 +1,4 @@
-"""TaskGeo 训练：观测分支（keep + 有界去噪偏移）+ 查询分支（未知区表面补全）。
-
-  python models/train_taskgeo.py --data artifacts/rgi_scale/data --out runs/taskgeo \
-      --epochs 24 --batch-size 32 --epoch-pairs 40000 --num-workers 8 --device cuda
-
-四项损失（仅此四项）：
-  BCE(keep, 按 batch 类别平衡) + smooth-L1(观测偏移 / d_max, 只在 keep 正例上)
-  + BCE(表面, 只在 UNKNOWN 查询上, 类别平衡) + smooth-L1(查询偏移 / d_max, 只在未知正例上)
-偏移都除以本样本的 d_max，所以损失与尺度无关。
-
-每个 epoch 在留出 base 的固定子集上验证（history.json），best.pt 的选择规则：
-  score = keep_F1 + 0.5 × unknown_recovery − 2 × false_fill
-即：观测分支的 keep F1 是主体；补全要加分必须"补得到"，而每一个假填充点
-的代价是一个被找回点的 4 倍（按比例计）。什么都不补的模型 score = keep_F1，
-补全只有在 recovery > 4 × false_fill 时才会让分数变高。
-另外对每个验证样本断言：虚拟点落在已知空（VIS_FREE）的数量恰为 0。
-
-噪声：σ 两段式抽样——各一半落在 U[0, σ_low] 与 U[σ_low, σ_max]，σ_low = 2%·gap，
-σ_max = --sigma-max-frac × gap（默认 4%），gap = query[2] 最大开口。验证用同一分布
-（按样本固定），keep F1 / 偏移残差按低/高两段分别报告。
-
-外围点（nuisance）指标的口径（2026-09-25 修正）
-------------------------------------------------
-window_pair.classify_roles 的 role 4 是"外围"：核心管、手指扫掠体、接触球以外的
-一切点，**其中包括基体自身的表面**。实测服务器数据上 role 4 点有 67–78% 落在 gt 的
-ε_keep 内（中位 0.6 ε），按 gt 标签本就该保留，所以"role 4 被丢掉的比例"
-的上限只有 ~0.33，旧指标 0.373 反映的是口径而不是模型。现在：
-  nuisance_removal            = keep 标签为 0 的外围点里被模型丢掉的比例（主指标）
-  discard_recall              = 所有 keep 标签为 0 的点里被丢掉的比例
-  nuisance_removal_role4      = 旧口径（全部 role 4），仅供与旧结果对照
-  nuisance_label_ceiling      = role 4 里标签为 0 的比例（旧口径的上限）
-  growth_dist_hist            = role 4 点到 gt 的距离 / ε_keep 的直方图
-"""
+"""Train the observation keep/denoising branch and the occluded surface-completion branch."""
 from __future__ import annotations
 
 import argparse
@@ -62,7 +30,7 @@ except Exception:
     pass
 
 SELECTION_RULE = 'score = keep_f1 + 0.5*unknown_recovery - 2.0*false_fill'
-#: 外围点到 gt 距离（以 ε_keep 为单位）的直方图分箱；<1 即按标签应保留
+
 GROWTH_BINS = ((0.0, 0.5), (0.5, 1.0), (1.0, 2.0), (2.0, 4.0), (4.0, float('inf')))
 
 
@@ -71,11 +39,11 @@ def log(msg: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 损失
+
 # ---------------------------------------------------------------------------
 
 def balanced_bce(logits: torch.Tensor, labels: torch.Tensor, mask: torch.Tensor = None) -> torch.Tensor:
-    """按 batch 类别平衡的 BCE：正负两类各占一半权重。只有一类时退化为普通 BCE。"""
+    """Balance positive and negative BCE classes equally when both are present."""
     if mask is not None:
         logits, labels = logits[mask], labels[mask]
     if labels.numel() == 0:
@@ -92,7 +60,7 @@ def balanced_bce(logits: torch.Tensor, labels: torch.Tensor, mask: torch.Tensor 
 
 def offset_loss(pred: torch.Tensor, target: torch.Tensor, d_max: torch.Tensor,
                 mask: torch.Tensor, beta: float = 0.1) -> torch.Tensor:
-    """smooth-L1((pred-target)/d_max)，只在 mask 上。"""
+    """Evaluate smooth-L1 offsets in units of d_max on masked points."""
     if not bool(mask.any()):
         return pred.sum() * 0.0
     e = (pred - target) / d_max.view(-1, 1, 1)
@@ -115,11 +83,11 @@ def compute_losses(out: Dict[str, torch.Tensor], b: Dict[str, torch.Tensor], w: 
 
 
 # ---------------------------------------------------------------------------
-# 验证
+
 # ---------------------------------------------------------------------------
 
 class _Acc:
-    """流式计数器。"""
+    """Accumulate metrics across streaming batches."""
 
     def __init__(self):
         self.c: Dict[str, float] = {}
@@ -153,16 +121,16 @@ def evaluate(model, loader, cfg, device, weights, n_queries: int, max_batch: int
         lab = b['keep'] > 0.5
         acc.add('k_tp', (pred & lab).sum()); acc.add('k_fp', (pred & ~lab).sum())
         acc.add('k_fn', (~pred & lab).sum())
-        # 偏移残差（米）：去噪后 vs 不去噪，只在 keep 正例上
+
         res = ((out['obs_offset'] - b['obs_off']).norm(dim=-1) * ns)[lab]
         base = (b['obs_off'].norm(dim=-1) * ns)[lab]
         acc.add('off_res_sum', res.sum()); acc.add('off_base_sum', base.sum()); acc.add('off_n', lab.sum())
-        # 训练式查询上的表面分类（只看 UNKNOWN）
+
         unk = b['q_state'] == VIS_UNKNOWN
         sp = (torch.sigmoid(out['surf_logit']) >= 0.5) & unk
         sl = (b['q_label'] > 0.5) & unk
         acc.add('q_tp', (sp & sl).sum()); acc.add('q_fp', (sp & ~sl).sum()); acc.add('q_fn', (~sp & sl).sum())
-        # 外围点：见模块文档的口径说明
+
         growth = b['roles'] == td.ROLE_GROWTH
         acc.add('growth_n', growth.sum()); acc.add('growth_drop', (growth & ~pred).sum())
         g0 = growth & ~lab
@@ -171,7 +139,7 @@ def evaluate(model, loader, cfg, device, weights, n_queries: int, max_batch: int
         dg = b['d_gt_eps'][growth]
         for i_bin, (lo_b, hi_b) in enumerate(GROWTH_BINS):
             acc.add(f'gbin{i_bin}', ((dg >= lo_b) & (dg < hi_b)).sum())
-        # 噪声分段：低段 σ <= σ_low
+
         high = (b['sigma'] > cfg['noise']['sigma_low_frac'] * b['max_gap']).view(-1, 1)
         err = (out['obs_offset'] - b['obs_off']).norm(dim=-1) * ns
         raw = b['obs_off'].norm(dim=-1) * ns
@@ -183,13 +151,13 @@ def evaluate(model, loader, cfg, device, weights, n_queries: int, max_batch: int
             acc.add(f'off_base_{name}', raw[lab & sel].sum())
             acc.add(f'off_n_{name}', (lab & sel).sum())
             acc.add(f'k_n_{name}', sel.sum() * lab.shape[1])
-        # 负样本/对照：失败几何（干预）被保留的比例
+
         fv = b['fail_valid'].view(-1, 1)
         for kind, name in ((td.KIND_NEGATIVE, 'neg'), (td.KIND_CONTROL, 'ctl')):
             fm = b['fail_mask'] & fv & (b['kind'] == kind).view(-1, 1)
             acc.add(f'fail_{name}_n', fm.sum()); acc.add(f'fail_{name}_keep', (fm & pred).sum())
 
-        # --- 推理路径（与 TaskGeoPredictor 完全相同）---
+
         B = b['x'].shape[0]
         cpu = {k: v.cpu().numpy() for k, v in batch.items() if k in
                ('obs_m', 'query12', 'view_dir', 's_obs', 'r', 'm', 'F_m', 'F_normals', 'F_state',
@@ -209,8 +177,8 @@ def evaluate(model, loader, cfg, device, weights, n_queries: int, max_batch: int
             if len(V):
                 st = visibility_state(V, obs, vd, r, m)
                 n_free = int((st == VIS_FREE).sum())
-                assert n_free == 0, f'{n_free} 个虚拟点落在已知空里——门控失效'
-                assert bool(cpu['partial'][i]), '全视角不应该产出虚拟点'
+                assert n_free == 0, f'Visibility gate returned {n_free} virtual points in known-free space'
+                assert bool(cpu['partial'][i]), 'Full-view observations should yield zero virtual points'
                 dF, _ = cKDTree(Fm).query(V, k=1)
                 acc.add('v_false', (dF > rho).sum())
                 dt, _ = surface_residual(V, Fm, cpu['F_normals'][i], rho)
@@ -260,7 +228,7 @@ def evaluate(model, loader, cfg, device, weights, n_queries: int, max_batch: int
         tp_, fp_, fn_ = acc.get(f'k_tp_{name}'), acc.get(f'k_fp_{name}'), acc.get(f'k_fn_{name}')
         p_, r_ = tp_ / max(tp_ + fp_, 1.0), tp_ / max(tp_ + fn_, 1.0)
         n_off = max(acc.get(f'off_n_{name}'), 1.0)
-        # None 只表示这一段没有验证样本；有样本但 TP=0 时 F1 就是 0
+
         m[f'keep_f1_noise_{name}'] = (2 * p_ * r_ / max(p_ + r_, 1e-12)
                                       if acc.get(f'k_n_{name}') > 0 else None)
         m[f'offset_residual_mm_noise_{name}'] = 1e3 * acc.get(f'off_res_{name}') / n_off
@@ -281,50 +249,50 @@ def parse_args():
     ap.add_argument('--device', default='cuda')
     ap.add_argument('--num-workers', type=int, default=8)
     ap.add_argument('--epoch-pairs', type=int, default=40000,
-                    help='每个 epoch 从训练集无放回抽这么多对（每 epoch 重抽）；0 = 全量')
+                    help='Training pairs drawn without replacement per epoch. Zero uses the full set.')
     ap.add_argument('--val-pairs', type=int, default=1500,
-                    help='验证用留出集的固定子集大小（每 epoch 同一批）；0 = 全量')
+                    help='Fixed held-out subset size for validation. Zero uses the full set.')
     ap.add_argument('--test-pairs', type=int, default=3000,
-                    help='训练结束后在 A_gt 的 test base 上用 best.pt 评估的对数；0 = 跳过')
+                    help='Pairs to evaluate with best.pt on A_gt test bases after training. Zero skips this evaluation.')
     ap.add_argument('--seed', type=int, default=0)
-    ap.add_argument('--n-queries', type=int, default=1024, help='训练时每个样本的查询点数')
-    ap.add_argument('--val-queries', type=int, default=2048, help='验证推理路径每个样本的查询点数')
+    ap.add_argument('--n-queries', type=int, default=1024, help='Training queries per sample')
+    ap.add_argument('--val-queries', type=int, default=2048, help='Validation inference queries per sample')
     ap.add_argument('--warmup-epochs', type=float, default=1.0)
     ap.add_argument('--min-lr-ratio', type=float, default=0.02)
     ap.add_argument('--weight-decay', type=float, default=1e-4)
     ap.add_argument('--amp', dest='amp', action='store_true', default=True)
     ap.add_argument('--no-amp', dest='amp', action='store_false')
     ap.add_argument('--init-from', default='',
-                    help='可选：SelectionNet 检查点（A_gt/best_model.pt）按形状初始化主干和观测头，'
-                         '并沿用其 sidecar 的归一化尺度')
-    ap.add_argument('--norm-scale', type=float, default=0.0, help='0 = 由数据解出（或随 --init-from）')
+                    help='Optional SelectionNet checkpoint to initialize compatible backbone and observation head weights'
+                         ' and adopt its recorded normalization scale.')
+    ap.add_argument('--norm-scale', type=float, default=0.0, help='Zero estimates the scale from the data or loads it with --init-from.')
     ap.add_argument('--holdout', choices=list(td.HOLDOUT_MODES), default='auto',
-                    help="auto（默认）：数据集 config_used.json 的夹爪是 RGI-14 -> agt+rcore（与旧 RGI "
-                         "模型的留出集对齐）；否则 none（普通按 base 划分，val 0.10 / test 0.05）")
-    ap.add_argument('--split-seed', type=int, default=0, help='A_gt / R_core 都是 seed 0')
+                    help='auto selects agt+rcore for RGI-14 data based on config_used.json'
+                         ' and none otherwise (ordinary base split, val 0.10 and test 0.05).')
+    ap.add_argument('--split-seed', type=int, default=0, help='A_gt and R_core both use seed 0')
     ap.add_argument('--val-frac', type=float, default=None,
-                    help='默认随划分模式：agt / agt+rcore 0.15（与 A_gt 相同），none 0.10')
+                    help='Validation default is 0.15 for agt/agt+rcore and 0.10 for none.')
     ap.add_argument('--test-frac', type=float, default=None,
-                    help='默认随划分模式：agt / agt+rcore 0.15（与 A_gt 相同），none 0.05')
+                    help='Test default is 0.15 for agt/agt+rcore and 0.05 for none.')
     ap.add_argument('--rcore-train-fraction', type=float, default=0.8)
     ap.add_argument('--train-base-fraction', type=float, default=1.0,
-                    help='只用按 seed 固定的这一比例的训练 base（数据量曲线）；val/test 不变。'
-                         '不同比例嵌套：0.075 的 base 都在 0.25 的里面')
-    ap.add_argument('--scale-pairs', type=int, default=300, help='解尺度常数时抽样的训练对数')
+                    help='Use this fraction of training bases, chosen by seed. Validation and test are unchanged.'
+                         'Training fractions are nested.')
+    ap.add_argument('--scale-pairs', type=int, default=300, help='Number of sampled training pairs for estimating scales')
     ap.add_argument('--sigma-max-frac', type=float, default=0.04,
-                    help='噪声上界 σ_max = 此值 × 最大开口 query[2]（旧版 0.02）。d_max = 2.5σ_max、'
-                         'm = max(2r, 3σ_max) 随之变化，推理时按检查点里存的值')
+                    help='Noise maximum as a fraction of the maximum jaw opening (query[2]). Historical default was 0.02.'
+                         ' d_max and m follow the saved checkpoint scales unless separately specified.')
     ap.add_argument('--sigma-low-frac', type=float, default=0.02,
-                    help='两段式噪声的分界 σ_low = 此值 × 最大开口')
+                    help='Low-noise cutoff as a fraction of the maximum jaw opening')
     ap.add_argument('--sigma-low-mass', type=float, default=0.5,
-                    help='σ 落在低段 U[0, σ_low] 的概率，其余落在 U[σ_low, σ_max]')
+                    help='Probability of uniform low noise over [0, sigma_low]. Otherwise, sample uniformly up to sigma_max.')
     ap.add_argument('--dmax-frac', type=float, default=None,
-                    help='观测/查询偏移上界 d_max = 此值 × 最大开口，与噪声上界脱钩'
-                         '（不给则沿用 d_max = 2.5σ_max）。s04 的 2.5×0.04 = 0.10 在真实 CAD 上'
-                         '让"判可抓"精度下降；0.05 即第一版的上界')
+                    help='Offset cap as a fraction of maximum jaw opening, independent of noise.'
+                         ' If omitted, use d_max = 2.5 * sigma_max.'
+                         ' The legacy offset cap was 0.05.')
     ap.add_argument('--max-hours', type=float, default=0.0,
-                    help='墙钟预算（小时）。下一个 epoch 预计会超时就提前停；0 = 不限')
-    ap.add_argument('--max-steps', type=int, default=0, help='调试用：每个 epoch 最多这么多步')
+                    help='Wall-clock budget in hours. Stop before an epoch expected to exceed it. Zero disables the limit.')
+    ap.add_argument('--max-steps', type=int, default=0, help='Debug limit on steps per epoch')
     ap.add_argument('--log-every', type=int, default=50)
     ap.add_argument('--w-keep', type=float, default=1.0)
     ap.add_argument('--w-obs-off', type=float, default=1.0)
@@ -339,7 +307,7 @@ def main():
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
     if args.device.startswith('cuda') and not torch.cuda.is_available():
-        log('CUDA 不可用，改用 CPU')
+        log('CUDA unavailable; using CPU')
         args.device = 'cpu'
     device = torch.device(args.device)
     use_amp = bool(args.amp and device.type == 'cuda')
@@ -348,21 +316,21 @@ def main():
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # --- 划分 ---
+
     sp = td.build_splits(args.data, seed=args.split_seed, val_frac=args.val_frac,
                          test_frac=args.test_frac, rcore_train_fraction=args.rcore_train_fraction,
                          holdout=args.holdout, train_base_fraction=args.train_base_fraction)
     ss = sp['summary']
-    log(f"划分模式 {ss['holdout']}（请求 {ss['holdout_requested']}：{ss['holdout_reason']}），"
+    log(f"Split mode {ss['holdout']} (requested {ss['holdout_requested']}: {ss['holdout_reason']}), "
         f"val {ss['val_frac']} / test {ss['test_frac']}")
-    log(f"  base：共 {ss['n_bases']} = train {ss['train_bases']} + val {ss['val_bases']} + "
-        f"test {ss['test_bases']} + 未用 {ss['unused_bases']}（R_core 留出 "
+    log(f"  Bases: {ss['n_bases']} = {ss['train_bases']} train + {ss['val_bases']} val + "
+        f"{ss['test_bases']} test + {ss['unused_bases']} unused (R_core holdout "
         f"{ss['excluded_rcore_holdout_bases']}，train-base-fraction {ss['train_base_fraction']} "
-        f"丢掉 {ss['excluded_train_fraction_bases']}/{ss['train_bases_before_fraction']}）")
-    log(f"  点云：train {ss['n_train_pairs']} / val {ss['n_val_pairs']} / test {ss['n_test_pairs']}，"
-        f"缺 view0 跳过 {ss['skipped_no_view0_pairs']}")
+        f"excluded {ss['excluded_train_fraction_bases']}/{ss['train_bases_before_fraction']}).")
+    log(f"  Point clouds: {ss['n_train_pairs']} train / {ss['n_val_pairs']} val / {ss['n_test_pairs']} test; "
+        f"skipped {ss['skipped_no_view0_pairs']} without view0")
 
-    # --- 尺度 ---
+
     noise = {'sigma_max_frac': args.sigma_max_frac, 'sigma_low_frac': args.sigma_low_frac,
              'sigma_low_mass': args.sigma_low_mass,
              'scheme': 'p=sigma_low_mass: U[0, sigma_low_frac*gap]; else U[sigma_low_frac*gap, '
@@ -375,7 +343,7 @@ def main():
     if args.dmax_frac is not None:
         if not args.dmax_frac > 0:
             raise ValueError(f'--dmax-frac must be positive, got {args.dmax_frac}')
-        # 规则里只有 d_max_per_sigma_max；换算后 d_max = dmax_frac × 最大开口
+
         base_rules['d_max_per_sigma_max'] = args.dmax_frac / args.sigma_max_frac
         noise['dmax_frac'] = args.dmax_frac
     rules, resolved = td.resolve_scale_rules(
@@ -391,16 +359,16 @@ def main():
                 norm_scale, norm_src = float(init_sidecar['scale']), f'init sidecar {sc}'
     if args.norm_scale > 0:
         norm_scale, norm_src = args.norm_scale, 'cli'
-    log('尺度参数（中位数，由数据/夹爪尺寸解出）:')
+    log('Median geometry scales estimated from data and gripper dimensions:')
     for k, v in resolved.items():
         log(f'    {k:>22s} = {v:.4f}' if isinstance(v, float) else f'    {k:>22s} = {v}')
     log(f'    {"norm_scale_m":>22s} = {norm_scale:.4f}  ({norm_src})')
 
-    # --- 数据 ---
+
     val_bases = {sp['base_of'][f] for f in sp['val']}
     test_bases = {sp['base_of'][f] for f in sp['test']}
     refs = td.build_base_refs(sp['val'] + sp['test'], sp['view0'], sp['base_of'], val_bases | test_bases)
-    log(f'失败几何参考: {len(refs)} 个留出 base 有正样本基体')
+    log(f'Reference geometry: {len(refs)} held-out bases with positive examples')
     common = dict(view0_of_pid=sp['view0'], rules=rules, norm_scale=norm_scale)
     train_ds = td.TaskGeoDataset(sp['train'], n_queries=args.n_queries, train=True, **common)
     val_ds = td.TaskGeoDataset(sp['val'], n_queries=args.n_queries, train=False, seed=args.seed,
@@ -422,12 +390,12 @@ def main():
     val_bs = max(1, min(args.batch_size, 16))
     val_loader = DataLoader(val_ds, batch_size=val_bs, sampler=val_sampler, **lk)
 
-    # --- 模型 ---
+
     model = TaskGeoNet()
     copied = []
     if args.init_from:
         copied = init_from_selectionnet(model, args.init_from)
-        log(f'从 {args.init_from} 拷贝了 {len(copied)} 个张量')
+        log(f'From {args.init_from}, copied {len(copied)} tensors')
     model.to(device)
     n_params = sum(p.numel() for p in model.parameters())
     weights = {'keep': args.w_keep, 'obs_off': args.w_obs_off, 'surf': args.w_surf, 'q_off': args.w_q_off}
@@ -456,7 +424,7 @@ def main():
     }
     (out_dir / 'config.json').write_text(json.dumps(cfg, ensure_ascii=False, indent=2, default=float),
                                          encoding='utf-8')
-    log(f'模型参数 {n_params}，AMP={use_amp}，steps/epoch={steps_per_epoch}，total={total_steps}，'
+    log(f'Parameters {n_params}, AMP={use_amp}, steps/epoch={steps_per_epoch}, total={total_steps}, '
         f'train={len(train_ds)} val={len(val_sampler)}/{len(val_ds)} test={len(test_ds)}')
 
     history: List[Dict] = []
@@ -467,13 +435,13 @@ def main():
         if args.max_hours > 0 and epoch_times:
             elapsed = (time.time() - t_start) / 3600
             if elapsed + 1.15 * np.mean(epoch_times) / 3600 > args.max_hours:
-                log(f'时间预算 {args.max_hours} h：已用 {elapsed:.2f} h，下一个 epoch 会超时，提前停止')
+                log(f'Time budget {args.max_hours} h. Elapsed {elapsed:.2f} h; stopping before an epoch expected to exceed the budget.')
                 break
         t0 = time.time()
         if train_sampler is not None:
             train_sampler.set_epoch(epoch)
         model.train()
-        # 在 GPU 上累加，只在打日志时同步一次
+
         run = {k: torch.zeros((), device=device) for k in ('total', 'keep', 'obs_off', 'surf', 'q_off')}
         n_b, n_s, t_last = 0, 0, time.time()
         for bi, batch in enumerate(train_loader):
@@ -500,7 +468,7 @@ def main():
                 dt = time.time() - t_last
                 log(f'  ep {epoch + 1} step {bi + 1}/{steps_per_epoch} '
                     + ' '.join(f'{k}={float(run[k]) / n_b:.4f}' for k in run)
-                    + f' | {args.log_every * args.batch_size / max(dt, 1e-9):.0f} 对/s'
+                    + f' | {args.log_every * args.batch_size / max(dt, 1e-9):.0f} pairs/s'
                     + f' lr={opt.param_groups[0]["lr"]:.2e}')
                 t_last = time.time()
         train_time = time.time() - t0
@@ -519,16 +487,16 @@ def main():
         log(f'epoch {epoch + 1}/{args.epochs}  train={rec["train_loss"]["total"]:.4f}  '
             f'val={vm["loss"].get("total", float("nan")):.4f}  '
             f'keepP/R={vm["keep_precision"]:.3f}/{vm["keep_recall"]:.3f}  '
-            f'off={vm["offset_residual_mm"]:.3f}mm(无修正 {vm["offset_residual_no_correction_mm"]:.3f})  '
+            f'off={vm["offset_residual_mm"]:.3f}mm (uncorrected {vm["offset_residual_no_correction_mm"]:.3f})  '
             f'rec={vm["unknown_recovery"]:.3f}  ff={vm["false_fill"]:.3f}  '
             f'nV={vm["mean_virtual_per_partial_pair"]:.0f}  '
-            f'nuis={fmt(vm["nuisance_removal"])}(role4 {fmt(vm["nuisance_removal_role4"])}/上限 '
+            f'nuis={fmt(vm["nuisance_removal"])} (role4 {fmt(vm["nuisance_removal_role4"])} / upper bound '
             f'{fmt(vm["nuisance_label_ceiling"])})  '
-            f'F1低/高噪={fmt(vm["keep_f1_noise_lo"])}/{fmt(vm["keep_f1_noise_hi"])}  '
-            f'off高噪={vm["offset_residual_mm_noise_hi"]:.3f}mm(无修正 '
+            f'F1 low/high noise={fmt(vm["keep_f1_noise_lo"])}/{fmt(vm["keep_f1_noise_hi"])}  '
+            f'off high noise={vm["offset_residual_mm_noise_hi"]:.3f}mm (uncorrected '
             f'{vm["offset_residual_no_correction_mm_noise_hi"]:.3f})  '
             f'fail={fmt(vm["failure_preservation_neg"])}  score={vm["score"]:.4f}  '
-            f'({train_time:.0f}+{val_time:.0f}s, {rec["pairs_per_s"]:.0f} 对/s)')
+            f'({train_time:.0f}+{val_time:.0f}s, {rec["pairs_per_s"]:.0f} pairs/s)')
         ck = {'state_dict': model.state_dict(), 'config': cfg, 'epoch': epoch + 1, 'val_metrics': vm}
         torch.save(ck, out_dir / 'last.pt')
         if vm['score'] > best_score:
@@ -545,13 +513,13 @@ def main():
         tl = DataLoader(test_ds, batch_size=val_bs, sampler=ts, **lk)
         tm = evaluate(model, tl, cfg, device, weights, args.val_queries, max_batch=32, desc='test')
         summary['test'] = tm
-        log(f'TEST（A_gt test base，{tm["n_pairs"]} 对）: keepP/R={tm["keep_precision"]:.3f}/'
+        log(f'TEST (A_gt test bases, {tm["n_pairs"]} pairs): keepP/R={tm["keep_precision"]:.3f}/'
             f'{tm["keep_recall"]:.3f} rec={tm["unknown_recovery"]:.3f} ff={tm["false_fill"]:.3f} '
-            f'nuis={tm["nuisance_removal"]} (role4 {tm["nuisance_removal_role4"]}, 上限 '
+            f'nuis={tm["nuisance_removal"]} (role4 {tm["nuisance_removal_role4"]}, upper bound '
             f'{tm["nuisance_label_ceiling"]}) fail={tm["failure_preservation_neg"]}')
     (out_dir / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=float),
                                           encoding='utf-8')
-    log(f'完成：best epoch {best_epoch}，score {best_score:.4f}，用时 {summary["wall_time_h"]:.2f} h')
+    log(f'Finished: best epoch {best_epoch}, score {best_score:.4f}, duration {summary["wall_time_h"]:.2f} h')
 
 
 if __name__ == '__main__':

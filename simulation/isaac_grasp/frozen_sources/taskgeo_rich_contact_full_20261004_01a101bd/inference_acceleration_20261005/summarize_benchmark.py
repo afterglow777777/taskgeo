@@ -54,5 +54,5 @@ result['coverage_limits']='8 saved initial observations chosen for prior diagnos
 result['timing_scope']=report['timings_include']
 result['load_caveat']=report['load_caveat']
 (HERE/'PERFORMANCE_SUMMARY.json').write_text(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False),encoding='utf-8')
-(HERE/'PERFORMANCE_TABLE.md').write_text('| 执行配置 | 完整规划中位数 / 秒 | P90 / 秒 | 峰值实际分配显存 / GiB |\n|---|---:|---:|---:|\n'+'\n'.join(table)+'\n',encoding='utf-8')
+(HERE/'PERFORMANCE_TABLE.md').write_text('| Configuration | Median planning time (s) | P90 (s) | Peak allocated GPU memory (GiB) |\n|---|---:|---:|---:|\n'+'\n'.join(table)+'\n',encoding='utf-8')
 print(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False))

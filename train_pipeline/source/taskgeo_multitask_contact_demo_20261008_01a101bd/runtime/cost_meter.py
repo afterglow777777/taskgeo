@@ -1,30 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""
-cost_meter.py —— 给每次生成 / 训练 / 评测记一笔算力账（论文里报"便宜"用）
-==========================================================================
-
-包一层运行任意命令，结束后往账本（JSONL）追加一行：墙钟时间、CPU 时间（子进程
-user+sys，含所有被 wait 的后代进程）、GPU 实测能耗（nvidia-smi 功率按时间积分）、
-GPU 平均利用率、产出的点云条数。能耗与碳排在 report 里按可配置常数折算。
-
-  # 记一笔（-- 后面是原命令，原样执行，退出码原样返回）
-  python cost_meter.py run --tag E12_gen512 --kind generate \\
-      --ledger artifacts/cost_ledger.jsonl --count-dir <数据目录> -- bash run_xxx.sh ...
-
-  # 补记已经跑完、没有实测功率的任务（按日志里的墙钟和并行数估）
-  python cost_meter.py add --tag E09_s05_train --kind train --wall-h 2.74 --gpu-h 2.74 \\
-      --cpu-h 13.7 --ledger ... --note "估算：4 个 dataloader + 主进程"
-
-  # 汇总成表
-  python cost_meter.py report --ledger artifacts/cost_ledger.jsonl --md cost_report.md
-
-注意：GPU 功率是整卡读数。同一张卡上并行跑两个任务时，两边都会记到整卡能耗，
-report 里的总和会重复计算——这种情况在 note 里写明，或错开运行。
-CPU 能耗是按"每个 vCPU 满载功率"估的（默认 3.4 W = Xeon Platinum 8470Q 350 W TDP / 104 线程），
-不是实测；电网排放因子默认 0.5703 kgCO2/kWh（生态环境部公布的 2022 年全国电网平均排放因子，
-写论文前请再核对来源与年份）。
-"""
+"""Record elapsed time, processor usage, estimated energy and emissions."""
 
 from __future__ import annotations
 
@@ -66,11 +42,11 @@ def _children_cpu_s():
         ru = resource.getrusage(resource.RUSAGE_CHILDREN)
         return ru.ru_utime + ru.ru_stime
     except (ImportError, AttributeError):
-        return None                       # Windows：没有 RUSAGE_CHILDREN
+        return None
 
 
 def _gpu_query():
-    """[(index, name, power_W, util_pct, mem_MiB)]；没有 nvidia-smi 时返回 []。"""
+    """Return GPU index, name, watts, utilization and memory, or an empty list if unavailable."""
     if not shutil.which('nvidia-smi'):
         return []
     try:
@@ -140,7 +116,7 @@ def _append(ledger, row):
 
 def cmd_run(a):
     if not a.cmd:
-        sys.exit('需要在 -- 之后给出要运行的命令')
+        sys.exit('Provide a command after --')
     cmd = a.cmd[1:] if a.cmd[0] == '--' else a.cmd
     sampler = _GpuSampler(a.interval, a.gpu_index)
     cpu0 = _children_cpu_s()
@@ -159,7 +135,7 @@ def cmd_run(a):
            'gpu_energy_kwh_measured': sampler.energy_wh / 1000.0 if util else None,
            'gpu_util_mean_pct': sum(util) / len(util) if util else None,
            'gpu_mem_peak_mib': max(sampler.mem) if sampler.mem else None,
-           # 平均利用率 > 5% 才算"用了 GPU"，否则只是空载功耗
+
            'gpu_h': (t1 - t0) / 3600.0 if util and sum(util) / len(util) > 5 else 0.0,
            'n_point_clouds': _count_point_clouds(a.count_dir), 'exit_code': rc,
            'measured': True, 'note': a.note, 'cmd': ' '.join(cmd)[:500]}
@@ -175,7 +151,7 @@ def cmd_add(a):
            'n_point_clouds': a.n_point_clouds, 'cpu_model': a.cpu_model, 'gpu_model': [a.gpu_model] if a.gpu_model else [],
            'exit_code': 0, 'measured': False, 'note': a.note}
     _append(a.ledger, row)
-    print(f'[cost] 补记 {a.tag} -> {a.ledger}')
+    print(f'[cost] Record estimate {a.tag} in {a.ledger}')
 
 
 def cmd_report(a):
@@ -185,7 +161,7 @@ def cmd_report(a):
         cpu_h = r.get('cpu_h') or 0.0
         gpu_kwh = r.get('gpu_energy_kwh_measured')
         gpu_est = gpu_kwh is None and (r.get('gpu_h') or 0) > 0
-        if gpu_est:                        # 没有实测功率：按平均训练功率估
+        if gpu_est:
             gpu_kwh = (r.get('gpu_h') or 0.0) * a.gpu_w_est / 1000.0
         cpu_kwh = cpu_h * a.cpu_w_per_vcpu / 1000.0
         kwh = (cpu_kwh + (gpu_kwh or 0.0)) * a.pue
@@ -194,14 +170,14 @@ def cmd_report(a):
         per_k = (f'{1000 * cpu_h / npc:.2f} CPU·h / {1000 * co2 / npc:.3f} kg' if npc else '')
         out.append(f"| {r['tag']} | {r.get('kind', '')} | {r.get('wall_h', 0):.2f} | {cpu_h:.1f} | {r.get('gpu_h') or 0:.2f} | "
                    f"{(gpu_kwh or 0):.2f}{'*' if gpu_est else ''} | {cpu_kwh:.2f} | {kwh:.2f} | {co2:.2f} | "
-                   f"{npc or ''} | {per_k} | {'实测' if r.get('measured') else '补记'} |")
+                   f"{npc or ''} | {per_k} | {'Measured' if r.get('measured') else 'Estimated'} |")
         tot['cpu_h'] += cpu_h; tot['gpu_h'] += r.get('gpu_h') or 0.0; tot['kwh'] += kwh; tot['co2'] += co2
-    md = ['# 算力与碳排账本', '',
-          f'折算常数：CPU {a.cpu_w_per_vcpu} W/vCPU（按 TDP 估）；GPU 无实测时按 {a.gpu_w_est} W 估（带 *）；'
-          f'PUE {a.pue}；电网 {a.grid} kgCO2e/kWh。', '',
-          '| 任务 | 类型 | 墙钟 h | CPU·h | GPU·h | GPU kWh | CPU kWh | 总 kWh | kgCO2e | 点云条数 | 每千条 | 来源 |',
+    md = ['# Compute, energy and emissions', '',
+          f'Assumptions: CPU {a.cpu_w_per_vcpu} W/vCPU (TDP). Unmetered GPU power is estimated at {a.gpu_w_est} W (*). '
+          f'PUE {a.pue}; electricity {a.grid} kg CO2e/kWh.', '',
+          '| Task | Type | Wall h | CPU h | GPU h | GPU kWh | CPU kWh | Total kWh | kg CO2e | Point clouds | Per 1,000 | Source |',
           '|---|---|---|---|---|---|---|---|---|---|---|---|', *out,
-          f"| **合计** | | | {tot['cpu_h']:.1f} | {tot['gpu_h']:.2f} | | | {tot['kwh']:.2f} | {tot['co2']:.2f} | | | |"]
+          f"| **Total** | | | {tot['cpu_h']:.1f} | {tot['gpu_h']:.2f} | | | {tot['kwh']:.2f} | {tot['co2']:.2f} | | | |"]
     text = '\n'.join(md) + '\n'
     if a.md:
         Path(a.md).write_text(text, encoding='utf-8')
@@ -215,8 +191,8 @@ def main():
     r.add_argument('--tag', required=True)
     r.add_argument('--kind', choices=['generate', 'train', 'eval', 'other'], default='other')
     r.add_argument('--ledger', default=os.environ.get('COST_LEDGER', 'artifacts/cost_ledger.jsonl'))
-    r.add_argument('--count-dir', default=None, help='生成类任务：数据目录，结束时数点云条数')
-    r.add_argument('--gpu-index', type=int, default=None, help='只积分这张卡的功率（默认所有卡）')
+    r.add_argument('--count-dir', default=None, help='Generated data directory used to count the final point clouds')
+    r.add_argument('--gpu-index', type=int, default=None, help='Integrate power on this GPU only; defaults to all GPUs')
     r.add_argument('--interval', type=float, default=5.0)
     r.add_argument('--note', default='')
     r.add_argument('cmd', nargs=argparse.REMAINDER)
@@ -238,7 +214,7 @@ def main():
     p.add_argument('--md', default=None)
     p.add_argument('--grid', type=float, default=GRID_KGCO2_PER_KWH, help='kgCO2e/kWh')
     p.add_argument('--cpu-w-per-vcpu', type=float, default=CPU_W_PER_VCPU)
-    p.add_argument('--gpu-w-est', type=float, default=300.0, help='无实测功率时的 GPU 平均功率 (W)')
+    p.add_argument('--gpu-w-est', type=float, default=300.0, help='Estimated mean GPU power when telemetry is absent (W)')
     p.add_argument('--pue', type=float, default=1.0)
     a = ap.parse_args()
     {'run': cmd_run, 'add': cmd_add, 'report': cmd_report}[a.cmd_name](a)

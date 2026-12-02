@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# 清桌（单物体流程反复执行 + 流水线拍照）。用法见 ./clear_table --help
+# Repeat single-object grasping with overlapping capture. See ./clear_table --help.
 set -euo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REBOT="${TASKGEO_ROBOT_DEPLOYMENT_ROOT:-$HERE/hardware_runtime}"
 PY="${CAMTEST_PY:-$REBOT/.venv/bin/python}"
 if [[ -e "$REBOT/.clear_table.lock" ]] && ! flock -n "$REBOT/.clear_table.lock" true; then
-  echo "另一个入口正在使用机械臂/相机（.clear_table.lock），请先结束它。" >&2; exit 2
+  echo "Another process is using the arm or camera (.clear_table.lock). Stop it first." >&2; exit 2
 fi
 exec 9>"$REBOT/.grasp.lock"
-flock -n 9 || { echo '已有程序在用机械臂/相机，请先结束。' >&2; exit 2; }
+flock -n 9 || { echo 'Another process is using the arm or camera. Stop it first.' >&2; exit 2; }
 exec "$PY" "$HERE/clear_table.py" "$@"

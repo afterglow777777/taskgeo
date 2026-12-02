@@ -328,11 +328,11 @@ def solid_certificate(solid,seed,gp,cfg,stats,points):
         point_reasons.append('sweep_blocked')
     point_state='invalid' if point_reasons else 'valid'
     col,boxes=_pad_column_solid(solid,gp,spec)
-    # 高度图格子与光线步进随夹爪缩放。原先是绝对的 0.5 mm / 0.1 mm：在 GraspNet 夹爪
-    # （指垫 20x40 mm、开口 100 mm）上光线数约 8 倍、步数约 5 倍，一张证书 43 s，占生成
-    # 84% 的时间（2026-09-26 cProfile）。RGI-14（指垫 8 mm、开口 17 mm）下两个 max 都取
-    # 原值，标签逐字节不变。步进须远小于生成器最小特征厚度（鳍厚下限 2.5 mm），否则可能
-    # 一步跨过薄结构；命中后仍二分到 ~1e-9 m，所以高度精度不受步进影响。
+
+
+
+
+
     cell_m,step_m=exact_pad_resolution(spec,crit)
     pad=gm.pad_certificate_from_field(col.value,gp,spec,crit,sweep_points=points,
                                       material_boxes=boxes,cell_m=cell_m,step_m=step_m)
@@ -770,9 +770,9 @@ def save_pairs(out,pid,bid,points,gp,cfg,certificate,rng,views,n_input,n_target,
         inp,ir=uniform_aligned_sample(local,roles,n_input,rng)
         # Target is selected from observed input, so no invisible blocker is invented.
         take=ir!=wp.ROLE_GROWTH
-        # keep.any() 是在下采样之前查的。窗口点数多于 n_input 时要均匀下采样,
-        # 保留点极少时可能一个都不剩 -> target_points 成了 (0,3), 训练时 stack
-        # 直接崩溃 (scale 首跑实测, 16.7 万对中出现)。同样按空 target 处理。
+
+
+
         if not take.any():
             rows.append({'pair_id':f'{pid}_view{vi}','base_id':bid,'status':'skipped_empty_target_after_sampling'})
             continue
@@ -933,8 +933,8 @@ def run(args):
             # untouched) so geometry/RNG streams are identical to before; the
             # pad label is recorded honestly and never used to reject a draw.
             'acceptance':'point_model_placement_check_only'}}
-    # 多个分片会同时写这个文件：先写各自的临时文件再原子替换，否则内容会交错拼接成
-    # 非法 JSON（scale 首跑实测：analytic_eval 读取时报 "Extra data"）。
+
+
     _tmp=out/f'config_used.json.tmp{os.getpid()}'
     _tmp.write_text(json.dumps(settings,ensure_ascii=False,indent=2),encoding='utf-8')
     os.replace(_tmp,out/'config_used.json')
@@ -945,9 +945,9 @@ def run(args):
     # shard must see the full size range or the per-shard statistics -- and the
     # per-shard stall rate, which is strongly jaw-dependent -- diverge.
     shard=int(getattr(args,'shard',0)); shards=max(1,int(getattr(args,'shards',1)))
-    # --base-start: 追加数据时从新编号开始，避免和已生成的 base 重复。
-    # 每个 base 的随机种子只由 (seed, base 编号) 决定，所以编号不重叠就是新物体；
-    # jaw 宽度按 base 编号分层，起点偏移不影响各分片的分层覆盖。
+
+
+
     b0=int(getattr(args,'base_start',0) or 0)
     all_bases=list(range(b0,b0+args.num))
     base_indices=all_bases[shard::shards] if shards>1 else all_bases
@@ -959,10 +959,10 @@ def run(args):
         print(f'shard {shard}/{shards}: no bases assigned, nothing to do',flush=True)
         return {'schema_version':3,'n_pairs':0,'n_objects':0,'distinct_bases':0,
                 'failures':[],'control_failures':[],'skipped_empty_shard':True}
-    # meshes/ solids/ causal_solids/ 只供目视与审计, 训练只读 pairs/。实测 scale 档
-    # (2000 base x 6 变体, KMAX=24) 这三类共 49G, pairs 只有 2.2G, 50G 盘在生成
-    # 途中写满。--artifact-bases K 让每个分片只给前 K 个 base 写这些文件
-    # (负样本的 causal GT 仍照常计算并进 pairs, 只是不落盘)。-1 = 全写。
+
+
+
+
     art_k=int(getattr(args,'artifact_bases',-1)); keep_by_base={}
     for b_ord,bi in enumerate(base_indices):
         bid=f'base_{bi:05d}'
@@ -1212,7 +1212,7 @@ def run(args):
                     print(f'REJECTED {bid}/{vi}/{steps}: {exc}',flush=True)
                     break
     actual=[r for r in records if 'status' not in r]
-    # 标记每个对象有没有落盘的 mesh/solid, validate 与可视化据此跳过缺省文件
+
     for o in objects: o['artifacts']=bool(keep_by_base.get(o['base_id'],True))
     complexities=[o['complexity'] for o in objects if o.get('complexity')]
     # Count each grown body once; its negative/control interventions share the
@@ -1316,9 +1316,9 @@ def main(argv=None):
     ap.add_argument('--input-points',type=int,default=2048); ap.add_argument('--target-points',type=int,default=512)
     ap.add_argument('--task',choices=['pinch','clamp'],default='pinch')
     ap.add_argument('--base-start',type=int,default=0,
-                    help='base 编号起点；追加数据时设为大于已有最大编号的值')
+                    help='First base ID. To append data, choose a value greater than the existing highest ID.')
     ap.add_argument('--artifact-bases',type=int,default=-1,
-                    help='每个分片只给前 K 个 base 写 meshes/solids/causal_solids; -1=全写')
+                    help='Write meshes, solids and causal solids for the first K bases of each shard. Use -1 for all bases.')
     ap.add_argument('--gallery',action='store_true'); ap.add_argument('--negatives',action='store_true')
     ap.add_argument('--allow-rejections',action='store_true',
                     help='Keep successful samples when some proposals fail; '

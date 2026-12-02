@@ -1,39 +1,39 @@
 {
   "camtest": {
     "robot_sha256": "b2572a80e42d28649753be895b4617ec07147b3b47bcbc8c70bfd1443182fa74",
-    "candidate_sha256": "dbf873ba301e379dbeda2cb19a2dac03b04f6e48226856d0cae0d92d74bdce32"
+    "candidate_sha256": "993df2a4a84f5a0f80c98de3e44f2e54c53160df4134c00627f55c437b61b68d"
   },
   "camtest.py": {
     "robot_sha256": "a527585e09e6afdb74d9438058e7215b35d8b57cd770c2d47abef4a52994235c",
-    "candidate_sha256": "c3d40570f74ff7cfda39df3bfa77d0e77e9572a867f2c704d52bc5bd8552549c"
+    "candidate_sha256": "8d7033a1bb475e4cbbec11ca20840558b3d2b8a3b96f6126a460d74b311937b7"
   },
   "clear/clear_vision.py": {
     "robot_sha256": "e2c4324ce49a782f36f3a1e878a49d02aabd4ff2ed1a016f98f72110bd500aee",
-    "candidate_sha256": "5f521b8896e31a07362ada92cc28404799d8233433ed29eb5d25979a0258fa51"
+    "candidate_sha256": "03b3bc254ae9283093c9159deb73548cd2e0a23f5d1fb844054de371426fdda8"
   },
   "clear/tsdf_server.py": {
     "robot_sha256": "3364fb3a316c5e16d4d4ac58cdabd95499adf22cc7e5c8c093ce30a45c283d3a",
-    "candidate_sha256": "3364fb3a316c5e16d4d4ac58cdabd95499adf22cc7e5c8c093ce30a45c283d3a"
+    "candidate_sha256": "c49a29197ec2cb8ee99cc6da408abc2faf9c7f225b0c1b256ca0a00e9caab808"
   },
   "clear_table": {
     "robot_sha256": "b9e01139a0b82308ab7314b7cb47680e39170b0a35c6a1d08ee63d0e9927a161",
-    "candidate_sha256": "6c06b82131a75868f85163402464821778594550869922b29f77c0ee69fa3dd1"
+    "candidate_sha256": "5bfd0fecfbd77ad8bbaa34170cb7a479c34c3a0345d879a9fbd5e025c615fd3c"
   },
   "clear_table.py": {
     "robot_sha256": "c13cffba821f0eaedd896b8cf1d049678b0558f77e5409572b193852bea58118",
-    "candidate_sha256": "0f5e3072b3367501c426c4dd2be6a04dc8baa25c43360b38b77b8bed8a33a80b"
+    "candidate_sha256": "6a2ddd0ac48181349725d7e1bc91007689fad4de0bc78ca24883ae299f1c2316"
   },
   "grasp_single": {
     "robot_sha256": "943fb5b40fb74c29a10313fcf5a2444cfc7dce1c239f5423363bf2d1595380b3",
-    "candidate_sha256": "aa519996a666385ab6230bfe0d597d0a006e618d01fe2712a3586b55c052ab3c"
+    "candidate_sha256": "d10ded77efc492b65c00d07520b4084324785e11b0bc63db96e0b1e98a94e6e1"
   },
   "grasp_single.py": {
     "robot_sha256": "43147e3182d752f037d28cd5c511c1d9b9393217e86e4e543663bf1997377de2",
-    "candidate_sha256": "8d22662ee487790051373e898ab60dea361c887f8ecea1ae8f4c72f907e71efe"
+    "candidate_sha256": "78c5f581aac2e35ee0f29f404462aa3b14c6a0f192a251443f49baf3a043bb51"
   },
   "tsdf_fuse.py": {
     "robot_sha256": "e6c21966c797eb6eed434ff5511070df4bb6bd47a0b00188a38012c7a6149b9b",
-    "candidate_sha256": "e6c21966c797eb6eed434ff5511070df4bb6bd47a0b00188a38012c7a6149b9b"
+    "candidate_sha256": "629974125b4b7fdb41e4b89690f7f464c1ae30f3771fe9c95e3b789f0d1c0940"
   },
   "vendor/isaac_realgrasp/follow.py": {
     "robot_sha256": "2e5aedad5317c448ceb993c8e1b0894f34b291a672405109e0b5c77738aaa113",
@@ -53,7 +53,7 @@
   },
   "vendor/taskgeo_backend_pkg/taskgeo_backend/backend.py": {
     "robot_sha256": "0027c3e9b94c264371f98dbe27ed870c6ab3319db4d2c5d83bb4523837d4c2bc",
-    "candidate_sha256": "0027c3e9b94c264371f98dbe27ed870c6ab3319db4d2c5d83bb4523837d4c2bc"
+    "candidate_sha256": "f5804990b2ecf0d8f641905575ae5297258599ec5600f1eae06a9e8fb1b27ed2"
   },
   "vendor/taskgeo_backend_pkg/taskgeo_backend/custom.py": {
     "robot_sha256": "0c899e01d334483ae9c113f991b3b40638dd3767f6f10dcfba16e6851e33f44c",

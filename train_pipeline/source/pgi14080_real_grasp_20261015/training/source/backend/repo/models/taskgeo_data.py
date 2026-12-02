@@ -1,31 +1,4 @@
-"""TaskGeo 训练数据：直接读现有 schema v3 pairs，不重新生成。
-
-每条样本 = 某个抓取 pid 的某个视角 v（``pair_id = f"{pid}_view{v}"``）。
-所有标签都由已有字段离线导出：
-
-* keep 标签：干净输入点在 F 或本视角 ``gt_points`` 的 ε 内（``keep_labels``；
-  2026-09-25 前只看本视角 gt，是个标签 bug，见该函数文档）。阈值不写死 1.5 mm，
-  而是 κ × 各自参考点云的间距，κ 由数据实测，见 ``resolve_scale_rules``。
-* 观测偏移目标：带噪输入点投到 (本视角 gt ∪ F) 的局部切平面上的位移，截到 d_max。
-* 完整任务表面 F = 同一 pid 的 view0 ``gt_points``（view0 是无遮挡的完整表面）。
-  每条记录各自有随机刚体变换，两边都先变回抓取系。view0 缺失的 pid 跳过。
-* 查询点（默认 1024）：1/2 在 F 附近抖动（尺度 0.5–3 ε_surf 对数均匀）、
-  1/4 均匀（一半在核心区、一半在窗口盒）、1/4 在观测表面背后。
-  可见性状态由**本视角带噪观测** + 视线方向算（``taskgeo.visibility_state``）；
-  只有 UNKNOWN 的查询进表面损失；标签 = 到 F 的切平面距离 < ε_surf；
-  偏移目标 = 投到 F 切平面，截到 d_max。view0 没有未知区。
-* 在线增广：输入点加高斯噪声，σ 两段式抽样（各一半：U[0, 2%·gap] 与 U[2%·gap, σ_max]，
-  σ_max 默认 4%·gap），标签始终由干净点算。
-  **不做 patch dropout**：裸点云上挖掉的洞在可见性判断里和"看穿了"
-  （已知空）无法区分，会教模型把真实的已知空当成遮挡。
-
-数据划分（``build_splits``）：RGI-14 数据集与 A_gt（models/data.PairDataset，
-seed 0 / val 0.15 / test 0.15）逐 base 相同，并用 ``holdout='agt+rcore'`` 再把 R_core
-（grasp_reducer.split_by_base，train 0.8 / seed 0）的留出 base 也从训练集里拿掉——
-两次运行的划分并不一致，只有这样两边的留出物体才都保持没见过。其他夹爪的新数据集
-没有旧模型要对齐，训练脚本的 ``--holdout auto`` 会改用普通按 base 划分
-（val 0.10 / test 0.05），不浪费 base。
-"""
+"""Load schema-v3 observation and task-geometry pairs. Each sample is one view of a grasp."""
 from __future__ import annotations
 
 import glob
@@ -53,26 +26,26 @@ from taskgeo import (DEFAULT_SCALE_RULES, VIS_UNKNOWN, _unit, _view_basis, behin
                      clip_norm, core_box, estimate_normals, median_nn_spacing, normalize_inputs,
                      sample_noise_sigma, scale_params, surface_residual, visibility_state)
 
-#: 与 window_pair.ROLE_GROWTH 相同（测试里核对）。这里不 import window_pair，
-#: 免得每个 DataLoader worker 都拉起 grasp_metrics / rgi14_spec。
+
+
 ROLE_GROWTH = 4
 KIND_POSITIVE, KIND_NEGATIVE, KIND_CONTROL = 0, 1, 2
 KIND_NAMES = {KIND_POSITIVE: 'positive', KIND_NEGATIVE: 'negative', KIND_CONTROL: 'control'}
 _POSITIVE_PID = re.compile(r'^base_\d+_v\d+_K\d+$')
-N_F_FIXED = 512   #: 验证 extras 里 F 的固定点数（便于成批堆叠）
+N_F_FIXED = 512
 
 
 # ---------------------------------------------------------------------------
-# 文件、pid、划分
+
 # ---------------------------------------------------------------------------
 
 def list_pair_files(root: str) -> List[str]:
-    """与 data.PairDataset 相同的文件发现顺序。"""
+    """Discover data files in the same order as PairDataset."""
     files = sorted(glob.glob(os.path.join(root, '*.npz')))
     if not files:
         files = sorted(glob.glob(os.path.join(root, 'pairs', '*.npz')))
     if not files:
-        raise ValueError(f'在 {root} 及其 pairs/ 子目录下都找不到 *.npz')
+        raise ValueError(f'No *.npz files found under {root} or its pairs/ subdirectory')
     return files
 
 
@@ -80,14 +53,14 @@ def split_pid(path: str) -> Tuple[str, int]:
     stem = Path(path).stem
     pid, _, v = stem.rpartition('_view')
     if not pid or not v.isdigit():
-        raise ValueError(f'pair_id 不是 <pid>_view<k> 形式: {stem}')
+        raise ValueError(f'pair_id does not match <pid>_view<k>: {stem}')
     return pid, int(v)
 
 
 def load_records(root: str) -> Dict[str, dict]:
     path = os.path.join(root, 'pairs.json')
     if not os.path.exists(path):
-        raise ValueError(f'缺少 {path}：没有显式 pair_id -> base_id 映射就不能按 base 划分')
+        raise ValueError(f'Missing {path}. Splitting by base requires an explicit pair_id to base_id map.')
     with open(path, encoding='utf-8') as f:
         data = json.load(f)
     out = {}
@@ -100,7 +73,7 @@ def load_records(root: str) -> Dict[str, dict]:
 
 def agt_split_bases(bases: Sequence[str], seed: int, val_frac: float,
                     test_frac: float) -> Tuple[set, set, set]:
-    """逐字复刻 data.PairDataset.__init__ 的 base 划分（tests 里与原实现对拍）。"""
+    """Reproduce the original PairDataset split by base object."""
     ids = sorted(set(bases))
     rng = np.random.RandomState(seed)
     rng.shuffle(ids)
@@ -114,21 +87,21 @@ def agt_split_bases(bases: Sequence[str], seed: int, val_frac: float,
 
 def rcore_train_bases(files: Sequence[str], records: Dict[str, dict],
                       train_fraction: float, seed: int) -> set:
-    """R_core/R_plain 的训练 base（直接调 grasp_reducer.split_by_base）。"""
+    """Get R_core and R_plain training bases from the frozen partition function."""
     from grasp_reducer import base_id, split_by_base
     paths = [Path(f) for f in files]
     tr, _, _, _ = split_by_base(paths, records, train_fraction, seed)
     return {base_id(p, records) for p in tr}
 
 
-#: 各划分模式的默认 (val_frac, test_frac)。agt / agt+rcore 必须与 A_gt 相同，
-#: none 用于新数据集（没有旧模型要对齐，不必留 30%）。
+
+
 SPLIT_FRAC_DEFAULTS = {'agt': (0.15, 0.15), 'agt+rcore': (0.15, 0.15), 'none': (0.10, 0.05)}
 HOLDOUT_MODES = ('auto', 'agt', 'agt+rcore', 'none')
 
 
 def dataset_gripper(root: str) -> dict:
-    """数据集用的夹爪：优先读 config_used.json（生成器开跑就写），否则看样本的 query。"""
+    """Read the gripper name from the configuration or infer it from the query."""
     path = os.path.join(root, 'config_used.json')
     if os.path.exists(path):
         try:
@@ -160,8 +133,7 @@ def is_rgi14(gripper: dict) -> bool:
 
 
 def resolve_holdout(root: str, holdout: str) -> Tuple[str, str]:
-    """'auto' -> RGI-14 数据集用 'agt+rcore'（与旧 RGI 模型的留出集对齐，结果可比），
-    其他夹爪的数据集用 'none'（普通按 base 划分）。返回 (模式, 理由)。"""
+    """Resolve automatic holdouts to the legacy RGI split or an ordinary base split."""
     if holdout != 'auto':
         return holdout, 'explicit'
     g = dataset_gripper(root)
@@ -174,18 +146,7 @@ def resolve_holdout(root: str, holdout: str) -> Tuple[str, str]:
 def build_splits(root: str, seed: int = 0, val_frac: Optional[float] = None,
                  test_frac: Optional[float] = None, rcore_train_fraction: float = 0.8,
                  holdout: str = 'agt+rcore', train_base_fraction: float = 1.0) -> dict:
-    """按 base 划分。
-
-    holdout:
-      'agt'        与 A_gt 逐 base 相同（data.PairDataset 的划分）；
-      'agt+rcore'  同上，再把 R_core 的留出 base 从训练集拿掉（旧 RGI 结果可比）；
-      'none'       普通按 base 划分（同一算法，默认 val 0.10 / test 0.05）；
-      'auto'       见 ``resolve_holdout``。
-    val_frac / test_frac 为 None 时取该模式的默认值（SPLIT_FRAC_DEFAULTS）。
-    train_base_fraction < 1：只保留按 seed 固定的一部分**训练** base（数据量曲线用），
-    val/test 不变；不同比例取的是同一个随机排列的前缀，所以小比例的 base 集合
-    嵌套在大比例的里面。
-    """
+    """Split pair records by base, keeping all views and variants together."""
     mode, reason = resolve_holdout(root, holdout)
     if mode not in SPLIT_FRAC_DEFAULTS:
         raise ValueError(f'holdout must be one of {HOLDOUT_MODES}, got {holdout!r}')
@@ -203,7 +164,7 @@ def build_splits(root: str, seed: int = 0, val_frac: Optional[float] = None,
     base_of = {f: str(records[Path(f).stem]['base_id']) for f in files}
     tr_a, va_a, te_a = agt_split_bases(list(base_of.values()), seed, val_frac, test_frac)
     if len(set(base_of.values())) == len(files):
-        raise ValueError('每个文件都成了独立 base —— pairs.json 的 base_id 映射坏了')
+        raise ValueError('The pairs.json mapping assigned every file its own base')
     excluded = set()
     if mode == 'agt+rcore':
         rc_tr = rcore_train_bases(files, records, rcore_train_fraction, seed)
@@ -250,12 +211,12 @@ def build_splits(root: str, seed: int = 0, val_frac: Optional[float] = None,
     for k in ('train', 'val', 'test'):
         out['summary'][f'n_{k}_pairs'] = len(out[k])
         if not out[k]:
-            raise ValueError(f'split {k} 为空')
+            raise ValueError(f'Split {k} is empty')
     return out
 
 
 # ---------------------------------------------------------------------------
-# 读样本、造标签
+
 # ---------------------------------------------------------------------------
 
 def _to_grasp(X, T) -> np.ndarray:
@@ -264,7 +225,7 @@ def _to_grasp(X, T) -> np.ndarray:
 
 
 def load_sample(path: str, view0_path: str) -> dict:
-    """一条记录 + 它的 view0，全部变回抓取系（米）。"""
+    """Load a sample and its complete-view reference into the grasp frame in metres."""
     with np.load(path, allow_pickle=False) as z:
         T = z['T_world_from_grasp']
         P = _to_grasp(z['input_points'], T)
@@ -290,17 +251,7 @@ def load_sample(path: str, view0_path: str) -> dict:
 
 
 def keep_labels(P, G, Fp, rules: dict) -> Tuple[np.ndarray, np.ndarray, float, float]:
-    """keep 标签：干净输入点在 F（view0 的完整任务表面）或本视角 gt 的 ε 内。
-
-    只用本视角 gt 是个标签 bug：inverse_pipeline.visible_indices 按各自点云的投影范围
-    分像素，观测（带生长的整个物体）和 gt（只有基体）落在两套不同的像素网格上，
-    观测里看得到的基体表面点，gt-only 的 z-buffer 不一定选中（实测约 14% 的
-    "标签 0"外围点其实在 F 上）。任务表面上的点不管哪套 z-buffer 选没选中都算。
-    两个参考各用自己的覆盖半径 κ×间距（F 覆盖两面，更稀）。Fp=None（缺 view0）
-    时退回只用本视角 gt。
-
-    返回 (keep, d_norm, eps_gt, eps_F)；d_norm = min(d_gt/eps_gt, d_F/eps_F)，<1 即 keep。
-    """
+    """Mark points close to the complete task surface or the view-specific target. The complete-view reference avoids excluding target points due to view-dependent projection."""
     kappa = rules['keep_eps_per_gt_spacing']
     eps_gt = kappa * median_nn_spacing(G)
     d_norm = cKDTree(G).query(P, k=1)[0] / eps_gt
@@ -314,18 +265,12 @@ def keep_labels(P, G, Fp, rules: dict) -> Tuple[np.ndarray, np.ndarray, float, f
 def make_example(s: dict, rules: dict, norm_scale: float, n_queries: int,
                  rng: np.random.Generator, sigma_frac: Optional[float] = None,
                  extras: bool = False, base_ref: Optional[np.ndarray] = None) -> dict:
-    """由一个 ``load_sample`` 结果造出一条训练样本（numpy -> torch 张量字典）。
-
-    sigma_frac=None：σ 按两段式分布抽（``taskgeo.sample_noise_sigma``，训练与验证都用；
-    验证时 rng 按 (seed, idx) 固定，所以每个 epoch 是同一组噪声）；
-    给定值：σ = sigma_frac·σ_max（单元测试用）。
-    extras=True 时附带验证指标需要的原始量（米制）。
-    """
+    """Construct one tensor sample, using the same two-stage noise law for training and validation."""
     rules = {**DEFAULT_SCALE_RULES, **rules}
     P, G, Fp, q = s['points'], s['gt'], s['F'], s['query']
     vd, vn = _unit(s['view_dir'])
     partial = vn > 1e-9
-    s_obs = median_nn_spacing(P)                       # 干净观测（去重）
+    s_obs = median_nn_spacing(P)                       # Remove duplicate samples.
     prm = scale_params(P, q, rules, obs_spacing=s_obs)
     s_F = median_nn_spacing(Fp)
     eps_surf = rules['eps_surf_per_F_spacing'] * s_F
@@ -335,15 +280,15 @@ def make_example(s: dict, rules: dict, norm_scale: float, n_queries: int,
              else float(sigma_frac) * prm['sigma_max'])
     Pn = P + rng.normal(0.0, sigma, size=P.shape)
 
-    # --- 观测分支 ---
+
     keep, d_keep_norm, eps_keep, eps_keep_F = keep_labels(P, G, Fp, rules)
-    # 偏移目标：投到 F ∪ 本视角 gt 的局部切平面（与 keep 标签同一参考集）
+
     Rf = np.unique(np.concatenate([G, Fp], axis=0), axis=0)
     nR = estimate_normals(Rf)
     _, to_surf = surface_residual(Pn, Rf, nR, rho, tree=cKDTree(Rf))
     obs_off = clip_norm(to_surf, d_max)
 
-    # --- 查询分支 ---
+
     nF = n_queries // 2
     nU = n_queries // 4
     nB = n_queries - nF - nU
@@ -353,7 +298,7 @@ def make_example(s: dict, rules: dict, norm_scale: float, n_queries: int,
     hi = np.maximum(P.max(0), Fp.max(0)) + d_max
     qB = behind_queries(Pn, vd, nB, prm, rng) if partial else np.zeros((0, 3))
     nU = n_queries - nF - len(qB)
-    lo_c, hi_c = core_box(q, rules)        # 一半均匀撒核心区（与推理采样同分布），一半撒整个窗口
+    lo_c, hi_c = core_box(q, rules)
     qU = np.concatenate([rng.uniform(lo_c, hi_c, size=(nU // 2, 3)),
                          rng.uniform(lo, hi, size=(nU - nU // 2, 3))], axis=0)
     Q = np.concatenate([qF, qU, qB], axis=0)
@@ -405,14 +350,14 @@ def make_example(s: dict, rules: dict, norm_scale: float, n_queries: int,
             'rho': f32(rho), 'eps_surf': f32(eps_surf), 'eps_keep': f32(eps_keep),
             's_obs': f32(s_obs), 'r': f32(prm['r']), 'm': f32(prm['m']),
             'sigma': f32(sigma), 'd_max_m': f32(d_max), 'max_gap': f32(prm['max_gap']),
-            # 干净输入点到 keep 参考（F ∪ 本视角 gt）的距离，以各自 ε 为单位（<1 即 keep）
+
             'd_gt_eps': f32(d_keep_norm),
         })
     return out
 
 
 class TaskGeoDataset(Dataset):
-    """schema v3 pairs -> TaskGeo 样本。train=True 时噪声/查询随机；否则按 (seed, idx) 固定。"""
+    """Sample schema-v3 pairs. Evaluation fixes noise and queries by seed and sample index."""
 
     def __init__(self, files: Sequence[str], view0_of_pid: Dict[str, str], rules: dict,
                  norm_scale: float, n_queries: int = 1024, train: bool = True, seed: int = 0,
@@ -429,7 +374,7 @@ class TaskGeoDataset(Dataset):
         self.extras = bool(extras)
         self.base_refs = base_refs or {}
         self.base_of = base_of or {}
-        #: None = 验证也按训练的两段式分布抽 σ（按 idx 固定）；给数值 = 固定 σ/σ_max
+
         self.val_sigma_frac = val_sigma_frac
 
     def __len__(self) -> int:
@@ -451,16 +396,13 @@ class TaskGeoDataset(Dataset):
 
 
 def worker_init(worker_id: int) -> None:
-    """每个 worker 自己的 numpy 全局种子（本模块用 default_rng()，这里只为保险）。"""
+    """Set a fallback NumPy global seed for the worker."""
     np.random.seed((torch.initial_seed() + worker_id) % (2 ** 32))
 
 
 def build_base_refs(files: Sequence[str], view0_of_pid: Dict[str, str],
                     base_of: Dict[str, str], bases: set, max_per_base: int = 3) -> Dict[str, np.ndarray]:
-    """base_id -> 该 base 的"纯基体"表面（抓取系）：同一 base 下至多 max_per_base 个
-    正样本 view0 的 gt_points 之并。同一 base 的所有变体共享 seed 几何与抓取系
-    （inverse_pipeline.seed_template 只依赖 base 编号），所以正样本的 F 就是
-    负样本里"基体"那一部分；负样本 gt 中离它远的点 = 失败几何（干预）。"""
+    """Build the reference base surface from positive complete-view targets sharing the same seed geometry and grasp frame."""
     by_base: Dict[str, List[str]] = {}
     for pid, f in sorted(view0_of_pid.items()):
         b = base_of.get(f)
@@ -480,19 +422,13 @@ def build_base_refs(files: Sequence[str], view0_of_pid: Dict[str, str],
 
 
 # ---------------------------------------------------------------------------
-# 尺度规则：由数据解出
+
 # ---------------------------------------------------------------------------
 
 def resolve_scale_rules(files: Sequence[str], view0_of_pid: Dict[str, str], n_pairs: int = 300,
                         seed: int = 0, base_rules: Optional[dict] = None,
                         coverage_quantile: float = 0.98, log=print) -> Tuple[dict, dict]:
-    """从训练集抽样解出数据相关的常数，并统计各尺度参数的实际取值（mm）。
-
-    覆盖系数 κ：同一 pid 的部分视角 gt 与 view0 gt(=F) 是同一表面的两组独立
-    随机样本，dist(gt_v -> F)/间距(F) 的 ``coverage_quantile`` 分位数就是
-    "真实表面点在 κ 个间距内能找到样本"的 κ。它同时用作 ε_keep（对本视角 gt）
-    与覆盖半径 ρ（对 F）的系数。
-    """
+    """Estimate data-dependent geometry scales from training records and report the resulting millimetre quantities."""
     rules = {**DEFAULT_SCALE_RULES, **(base_rules or {})}
     rng = np.random.default_rng(seed)
     files = list(files)
@@ -515,14 +451,14 @@ def resolve_scale_rules(files: Sequence[str], view0_of_pid: Dict[str, str], n_pa
         if s['view'] > 0 and np.isfinite(s_F) and s_F > 0:
             d, _ = cKDTree(s['F']).query(s['gt'], k=1)
             ratios.append(d / s_F)
-            # 射线漏空率：本视角可见表面样本（gt_v）的视线在 r 内找不到任何观测点的比例。
-            # 漏空 -> 被误判为已知空 -> 少补（安全方向）。实测 RGI 约 1.5%。
+
+
             z, _ = _unit(s['view_dir'])
             B = _view_basis(z)
             r = rules['r_per_obs_spacing'] * s_obs
             dl, _ = cKDTree(np.unique(s['points'], axis=0) @ B).query(s['gt'] @ B, k=1)
             leaks.append(float(np.mean(dl > r)))
-    # 旧标签（只看本视角 gt）-> 新标签（F ∪ gt）翻转的比例，用解出的 κ 算
+
     flip_n = flip_all = flip_g = n_g = 0
     for f in pick_p:
         s = load_sample(f, view0_of_pid[split_pid(f)[0]])
@@ -537,7 +473,7 @@ def resolve_scale_rules(files: Sequence[str], view0_of_pid: Dict[str, str], n_pa
         rules['cover_per_F_spacing'] = kappa
         rules['keep_eps_per_gt_spacing'] = kappa
     else:
-        log('[scale] 训练集里没有部分视角，覆盖系数用默认值')
+        log('[scale] No partial views in the training set; using the default coverage scale')
     med = {k: (float(np.median(v)) if v else float('nan')) for k, v in stats.items()}
     mg = med['max_gap']
     sig = rules['sigma_max_per_max_gap'] * mg
@@ -564,7 +500,7 @@ def resolve_scale_rules(files: Sequence[str], view0_of_pid: Dict[str, str], n_pa
         'norm_scale_auto_m': rules['norm_scale_per_max_gap'] * mg,
         'ray_leak_rate_at_r': float(np.mean(leaks)) if leaks else float('nan'),
         'eps_keep_F_mm': rules['keep_eps_per_gt_spacing'] * med['s_F'] * 1e3,
-        # 部分视角上 keep 标签 0->1 的比例（相对只看本视角 gt 的旧规则）
+
         'keep_flip_frac_all': flip_n / max(flip_all, 1),
         'keep_flip_frac_growth_role': flip_g / max(n_g, 1),
     }

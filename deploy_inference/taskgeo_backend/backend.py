@@ -4,7 +4,7 @@ analytic verdict -> rich patch ranking -> visibility -> pregrasp veto.
 
 Same algorithm, thresholds, budgets and model numerics as the frozen
 ``rich_planner.ConnectedPlanner('R')``; only the execution is different (see
-README.md, section "等价性").  Typical use::
+the archived equivalence checks).  Typical use::
 
     from taskgeo_backend import Backend
     be = Backend.from_checkpoint('models/grasp_rich_R/final.pt', gripper='panda')

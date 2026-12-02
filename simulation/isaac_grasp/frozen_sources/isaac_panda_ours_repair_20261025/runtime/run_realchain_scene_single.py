@@ -135,7 +135,8 @@ def main():
                     f=frontend.generate(arrays['depth_m'],dict(fx=K[0,0],fy=K[1,1],cx=K[0,2],cy=K[1,2]),
                         color_bgr=arrays['rgb_uint8'][:,:,::-1],seed=seed)
                 except ValueError as exc:
-                    if not any(s in str(exc) for s in ('没有在桌面上找到物体','primary object contains no retained','primary component has no raw')):raise
+                    # Preserve the legacy perception message used by external runtimes.
+                    if not any(s in str(exc) for s in ('\u6ca1\u6709\u5728\u684c\u9762\u4e0a\u627e\u5230\u7269\u4f53','primary object contains no retained','primary component has no raw')):raise
                     f=None
                     write(candidate_dir/'frontend_empty.json',dict(reason=str(exc)))
                 if f is not None:

@@ -14,7 +14,7 @@ From this directory:
 python -B -m unittest discover -s tests -v
 ```
 
-The test suite uses NumPy and SciPy. It covers projection, parser gates, local scoring, observed versus hidden fields, and predictor batch dispatch on deterministic fixtures. It uses a mock predictor. Geometry sweep beyond these fixtures also needs trimesh and locally supplied Panda collision assets under `geometry_snapshot/multitask/vendor/panda_collision/`. To use a matching frozen geometry snapshot already on disk, set `TASKGEO_SNAPSHOT` to its root containing the `multitask/` package. The query configuration includes just the input fields read from the verified generator settings. The support kernel is loaded directly from the unchanged source file. The release path adapter and query configuration avoid dependence on the original project layout.
+The test suite uses NumPy and SciPy. It covers projection, parser gates, local scoring, observed versus hidden fields, and predictor batch dispatch on deterministic fixtures. It uses a mock predictor. Geometry sweep beyond these fixtures also needs trimesh and locally supplied Panda collision assets under `geometry_snapshot/multitask/vendor/panda_collision/`. To use a matching frozen geometry snapshot already on disk, set `TASKGEO_SNAPSHOT` to its root containing the `multitask/` package. The query configuration includes just the input fields read from the verified generator settings. The loader validates the English release copy of the frozen support kernel. The historical source digest appears next to the release digest in the loader. The release path adapter and query configuration avoid dependence on the original project layout.
 
 ## Full run status
 
@@ -22,7 +22,7 @@ A physical replay also needs the original simulator SDK adapters, the approved s
 
 ```sh
 python -B -m inference.predictor --device cpu --checkpoint \
-  "$ARTIFACTS/weights/sim_panda_original_r60c/taskgeo_sim_panda_r60c.pt"
+  "$ARTIFACTS/sim/sim.pt"
 ```
 
 `TipPredictor.load()` loads the shared Panda inference checkpoint and defaults to CUDA for planning. It binds the network and inference implementation to their original source hashes and applies the archived fingertip batch. A local CPU check found the archive and inference copy returned exactly equal values for all 14 output fields on a fixed synthetic fingertip window. CUDA planning, native replay, and physical equivalence of the release runtime remain unverified. Vendor simulator code, Panda meshes and GIGA object shapes are supplied separately under their upstream terms.

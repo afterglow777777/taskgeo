@@ -95,16 +95,16 @@ def main():
     result["declaration_sha256"]=sha(args.declaration);result["slot_index_sha256"]=sha(args.slots)
     write_new(args.output,result)
     metrics=result["metrics"]
-    lines=[f"# {args.task} 范式对齐评测",f"状态：{result['status']}。每场景 truth / TaskGeo / direct 各3次，全部分母保留。",""]
-    for label,key in (("经验真值可行主分母","main_truth_feasible"),("全场景","all_scene")):
+    lines=[f"# {args.task} benchmark", f"Status: {result['status']}. Up to three attempts per method and scene. All declared scenes stay in the denominator.", ""]
+    for label,key in (("Full-mesh feasible scenes","main_truth_feasible"),("All scenes","all_scene")):
         values=metrics[key]
-        lines.append(f"{label}：TaskGeo {values['taskgeo']['successes']}/{values['taskgeo']['denominator']}；direct {values['direct']['successes']}/{values['direct']['denominator']}。")
-    for label,key in (("主分母","paired_bootstrap_main"),("全场景","paired_bootstrap_all")):
+        lines.append(f"{label}: TaskGeo {values['taskgeo']['successes']}/{values['taskgeo']['denominator']}, direct {values['direct']['successes']}/{values['direct']['denominator']}.")
+    for label,key in (("Full-mesh feasible scenes","paired_bootstrap_main"),("All scenes","paired_bootstrap_all")):
         values=metrics[key];delta=values.get('delta');ci=values.get('ci95')
-        lines.append(f"{label}配对差："+("未知。" if delta is None else f"{100*delta:.2f} pp；95% CI [{100*ci[0]:.2f}, {100*ci[1]:.2f}] pp。"))
-    lines.extend(["","按物体配对bootstrap10000次，seed20261005；真值是预算经验上界，不是全局可行性证明。",
-        "初始化、基础设施、unknown、无候选和无输出，以及host退出和完整物理结果分层，见同名JSON。",
-        "推使用理想仿真COM跟踪，允许转动；原始trace/clock已重放。" if args.task=='push' else "压沿冻结v2弹簧力环与v22.1静态LP，不改拒侧局限。"])
+        lines.append(f"{label} paired difference: "+("unknown." if delta is None else f"{100*delta:.2f} pp (95% CI [{100*ci[0]:.2f}, {100*ci[1]:.2f}])."))
+    lines.extend(["", "Object-paired bootstrap with 10,000 replicates and seed 20261005. Full-mesh feasibility is relative to the candidate budget.",
+        "See the JSON report for initialization, infrastructure, unknown and no-candidate outcomes, process exits, and completed physics results.",
+        "Push uses ideal simulator COM tracking and allows rotation. The original traces and clock were replayed." if args.task=='push' else "Press uses the archived v2 spring force control. The v22.1 equilibrium LP contributes diagnostics."])
     path=args.output.with_suffix('.md')
     with path.open('x',encoding='utf-8') as target:target.write('\n\n'.join(lines)+'\n')
     short=result["metrics"]

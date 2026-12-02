@@ -2,7 +2,7 @@
 
 Run the following from this directory.
 
-    python -B replay_fig4.py --fixtures "$ARTIFACTS/evaluation/simulation/task_constraints"
+    python -B replay_fig4.py --fixtures "$ARTIFACTS/sim/data/evaluation/task_constraints"
 
 The replay reads Figure 4 candidate records from an external [artifact snapshot](../../ARTIFACTS.md). It applies each selection rule to the archived predictions, then checks the selected candidate against the recorded choices. It requires only Python 3.
 

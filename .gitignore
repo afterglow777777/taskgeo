@@ -24,3 +24,5 @@ Thumbs.db
 *.obj
 *.ply
 *.safetensors
+/runs/
+/taskgeo-artifacts/

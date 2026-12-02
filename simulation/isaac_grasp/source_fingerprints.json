@@ -470,14 +470,14 @@
     "isaac_panda_ours_repair_20261025/runtime/run_realchain_scene.py": {
       "sha256": "735d4e845f0edc0c9ca3b59d19253aa208faef8507bd54d9bde4e5da1b3121d7",
       "verified_by": "workspace copy",
-      "candidate_sha256": "735d4e845f0edc0c9ca3b59d19253aa208faef8507bd54d9bde4e5da1b3121d7",
-      "candidate": "unchanged"
+      "candidate_sha256": "85e38262a5159c4437f072a8f8f74d487aeab24bfc84f821f2c1deea08714dfb",
+      "candidate": "ASCII spelling of legacy exception match"
     },
     "isaac_panda_ours_repair_20261025/runtime/run_realchain_scene_single.py": {
       "sha256": "654f66c08dd36e986b5ec854226dcbe491e0454d20192d45742b2c2824c1baef",
       "verified_by": "frozen preliminary archive",
-      "candidate_sha256": "654f66c08dd36e986b5ec854226dcbe491e0454d20192d45742b2c2824c1baef",
-      "candidate": "unchanged"
+      "candidate_sha256": "863230cbb6e0c9e1ed684e66e4553881c2aef6eaf32ddb8a924598ff2502ee16",
+      "candidate": "ASCII spelling of legacy exception match"
     },
     "isaac_panda_ours_repair_20261025/runtime/shared_depth_sensor.py": {
       "sha256": "d051594768cc9e621fffb051c7be43cca2d6c135f33254d5f5e0ea4c1883b757",
@@ -793,8 +793,8 @@
     "taskgeo_rich_contact_full_20261004_01a101bd/rich_inference.py": {
       "sha256": "cc606f23a25392dce28f9c542050172203a1fa5e503a85a2e6ef69aceb400803",
       "verified_by": "workspace copy",
-      "candidate_sha256": "cc606f23a25392dce28f9c542050172203a1fa5e503a85a2e6ef69aceb400803",
-      "candidate": "unchanged"
+      "candidate_sha256": "e59a8f6c98db0cc8c18b7612ae2e16be4fac26f10df3c64121a99b0f5a9cc6a4",
+      "candidate": "English documentation"
     },
     "taskgeo_rich_contact_full_20261004_01a101bd/rich_contact.py": {
       "sha256": "4ad66a0687f0f19920cc99c795c073f86d7aa9d16f7dc5e3255fdeda4a7bd069",
@@ -829,14 +829,14 @@
     "taskgeo_rich_contact_full_20261004_01a101bd/backend/repo/graspnet_bench/direct_scorer.py": {
       "sha256": "9749f181cfa0fa9845e7189a24ec3b90d4b30e34f9f47d8ce57847a9d693345d",
       "verified_by": "workspace copy",
-      "candidate_sha256": "9749f181cfa0fa9845e7189a24ec3b90d4b30e34f9f47d8ce57847a9d693345d",
-      "candidate": "unchanged"
+      "candidate_sha256": "c56b71094b466fae836562f868d65ffb44ec605f1a19a9c321a30f28d92b4aaf",
+      "candidate": "English documentation"
     },
     "taskgeo_rich_contact_full_20261004_01a101bd/backend/repo/graspnet_bench/taskgeo_scorer.py": {
       "sha256": "e086e1bc499a514cc58370524bea8e177a8922c97aa492492fc5ce7cc1f7dfb3",
       "verified_by": "workspace copy",
-      "candidate_sha256": "e086e1bc499a514cc58370524bea8e177a8922c97aa492492fc5ce7cc1f7dfb3",
-      "candidate": "unchanged"
+      "candidate_sha256": "48ebca4d578798a937f35baa19698e77b8fffa23dd7cea3aad097ecaf6b4fcc5",
+      "candidate": "English documentation"
     },
     "taskgeo_r_mainline_20261005_01a101bd/ablations/scratch_adapter.py": {
       "sha256": "53d7a07d42edf59e5d941b643ea8c8cc6484ae7b4ef94097b4fad6fea1ca755b",
@@ -877,8 +877,8 @@
     "taskgeo_rich_contact_full_20261004_01a101bd/inference_acceleration_20261005/gpu_inference.py": {
       "sha256": "ea6ede83e353344489df8b3033735e2f2709aa3b7cbe360320c9596f57a8d3f6",
       "verified_by": "workspace copy",
-      "candidate_sha256": "ea6ede83e353344489df8b3033735e2f2709aa3b7cbe360320c9596f57a8d3f6",
-      "candidate": "unchanged"
+      "candidate_sha256": "ec5edb9c8479fc03948a5f8f30c334e20cb10b7dbf51dca7ea27463ad2ac60b8",
+      "candidate": "English documentation"
     },
     "taskgeo_rich_contact_full_20261004_01a101bd/inference_acceleration_20261005/gpu_postprocess.py": {
       "sha256": "4ca249f29089b1a9302566e67fc5991d1dc3517c6105fd1522674cac9046af99",
@@ -925,8 +925,8 @@
     "taskgeo_rich_contact_full_20261004_01a101bd/inference_acceleration_20261005/summarize_benchmark.py": {
       "sha256": "69458f3fa7a6a5368da910c2909953f5930b3e00b7b8d0ed99645d7a0405394e",
       "verified_by": "workspace copy",
-      "candidate_sha256": "69458f3fa7a6a5368da910c2909953f5930b3e00b7b8d0ed99645d7a0405394e",
-      "candidate": "unchanged"
+      "candidate_sha256": "c87fdaa140f44d123ef67af570bacf2f68f22d7abe5a04b93b5dac9c39d2f51f",
+      "candidate": "English report labels"
     },
     "taskgeo_rich_contact_full_20261004_01a101bd/inference_acceleration_20261005/validate_gpu_pregrasp.py": {
       "sha256": "e0213bdbd775c42bbb7364caad242cd6a7c022d05bb032e7125680c9b523c742",

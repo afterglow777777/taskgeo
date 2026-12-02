@@ -156,7 +156,9 @@ print(json.dumps(out))
         r = read(v)
         self.say("verify %s passed %d/%d" % (label or stage, r["n"], r["n"]))
 
-    def run(self, allow_nonpersistent=False, skip_env_check=False):
+    def run(self, allow_nonpersistent=False, skip_env_check=False, stage="all"):
+        if stage not in ("all", "generate", "train"):
+            raise ValueError(f"Unknown pipeline stage: {stage}")
         lock = self.ws / "RUN.lock"
         if lock.exists():
             old = read(lock)
@@ -164,13 +166,17 @@ print(json.dumps(out))
                 raise SystemExit("another run is active (pid %s); use `status`" % old["pid"])
         lock.write_text(json.dumps(dict(pid=os.getpid(), host=socket.gethostname(), start=time.time())))
         try:
-            self._run(allow_nonpersistent, skip_env_check)
+            self._run(allow_nonpersistent, skip_env_check, stage)
         finally:
             lock.unlink()
 
-    def _run(self, allow_nonpersistent, skip_env_check):
+    def _run(self, allow_nonpersistent, skip_env_check, stage):
         GR, ME, py = self.GR, self.ME, self.py
-        self.say("chain start %s (python %s)" % (self.ws, py))
+        grasp_receipt = GR / "evidence/grasp_stage_complete.json"
+        tip_receipt = ME / "GENERATION_COMPLETE.json"
+        if stage == "train" and not (grasp_receipt.exists() and tip_receipt.exists()):
+            raise SystemExit("Run --stage generate and verify data before training.")
+        self.say("chain start %s (python %s, stage %s)" % (self.ws, py, stage))
         pre = dict(disk=self.check_disk(allow_nonpersistent), time=time.strftime("%F %T"),
                    config_changes_from_default=self.cfg.changes_from_default())
         if not skip_env_check:
@@ -179,13 +185,17 @@ print(json.dumps(out))
             f.write(json.dumps(pre, ensure_ascii=False) + "\n")
         self.say("preflight ok: %s" % json.dumps(pre, ensure_ascii=False))
         self.verify("config")
-        if not (GR / "evidence/grasp_stage_complete.json").exists():
-            self.retry("grasp", GR, None, [py, "-B", "-u", "ops/grasp_stage.py"], count_dir=GR / "data/train")
-        self.verify("data", "grasp data")
-        if not (ME / "GENERATION_COMPLETE.json").exists():
-            self.retry("tip", ME, "GENERATION_FAILED_FULLCPU.json", [py, "-B", "-u", "-m", "ops.generate_full_cpu"],
-                       count_dir=ME / "tip_bases")
+        if stage != "train":
+            if not grasp_receipt.exists():
+                self.retry("grasp", GR, None, [py, "-B", "-u", "ops/grasp_stage.py"], count_dir=GR / "data/train")
+            self.verify("data", "grasp data")
+            if not tip_receipt.exists():
+                self.retry("tip", ME, "GENERATION_FAILED_FULLCPU.json", [py, "-B", "-u", "-m", "ops.generate_full_cpu"],
+                           count_dir=ME / "tip_bases")
         self.verify("data", "tip data")
+        if stage == "generate":
+            self.say("DATA READY")
+            return
         if not (ME / "COMPLETE.json").exists():
             self.say("start train")
             if self.metered("train", "train", [py, "-B", "-u", "-m", "ops.train_only"], ME):
@@ -227,12 +237,12 @@ def _alive(pid):
         return False
 
 
-def run(ws, python=None, background=False, allow_nonpersistent=False, skip_env_check=False):
+def run(ws, python=None, background=False, allow_nonpersistent=False, skip_env_check=False, stage="all"):
     ws = Path(ws).resolve()
     if not background:
-        Chain(ws, python).run(allow_nonpersistent, skip_env_check)
+        Chain(ws, python).run(allow_nonpersistent, skip_env_check, stage)
         return
-    cmd = [sys.executable, "-B", "-m", "taskgeo_train", "run", str(ws), "--foreground"]
+    cmd = [sys.executable, "-B", "-m", "taskgeo_train", "run", str(ws), "--foreground", "--stage", stage]
     if python:
         cmd += ["--python", python]
     if allow_nonpersistent:

@@ -1,52 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""
-window_pair.py — 局部窗口 + 降维配对（复杂局部点云 → 简化可操作几何）
-====================================================================
-
-这是两个旧版本都没有的那一块。
-
-核心观察
---------
-**窗口不需要另外定义，夹爪自己就是窗口。**
-
-保护包络 E_protect 恰好是「这次抓取会碰到的全部空间」。落在它之外的几何，
-按定义不可能干涉这次抓取 —— 那正是应该被降维掉的东西。于是：
-
-    input_points   = 传感器窗口内的全部表面点（E_protect 放大 k 倍）
-    target_points  = simplify(input)
-                   = 核心包络 E_core 内的可操作几何
-                   + E_protect 内**挡住手指**的阻挡结构（保留破坏）
-
-降维规则（四选一，互斥且覆盖）：
-    role 0/1  两个接触面邻域          → 保留（这是操作的落点）
-    role 2    E_core 内的连接材料      → 保留（撑起接触面的实体）
-    role 3    E_protect 内的阻挡结构   → **保留**，因为它正是抓取失败的原因
-    role 4    其余外围几何             → **丢弃**，这就是「降维」
-
-「不可抓」= target 退化
------------------------
-不单开二分类通道。可行性由 target 自己表达：
-
-    可抓          target 含两个法线近似反向的接触面 + 连接核
-    接触面被破坏   target 保留破坏后的接触核（凸起/缺口原样留着）
-    通道被挡       target = 接触核 + 阻挡结构（role 3 非空）
-    完全不可抓     target 退化 —— 接触面点数不足，无法构成合法接触对
-
-下游要的「换个视角」信号从**重建出的 target**上现算（`target_admits_grasp`），
-不新增参数，也没有可抄的标签。
-
-为什么必须是局部窗口
---------------------
-实测 `audit_growth_ops.py`：P(不可抓 | 侵入) = 0/42 = 0%。
-打掉抓取 A 之后物体换个地方照样能抓 —— 所以「不可抓」在**整物体**尺度上
-没有可判定语义，只在**局部窗口**尺度上有。这条是窗口化的实证依据，不是偏好。
-
-用法
-----
-    python window_pair.py --demo                  # 在 out_solids_v3 上跑一遍并自检
-    python window_pair.py --demo --growth out_growth   # 在生长变体上验证降维
-"""
+"""Extract paired local observations and simplified contact-relevant geometry."""
 
 from __future__ import annotations
 
@@ -69,7 +23,7 @@ for _s in (sys.stdout, sys.stderr):
 import grasp_metrics as gm
 import rgi14_spec as spec_mod
 
-# 点角色编码（与 gpt_v1 的 schema 对齐，便于两边数据互换）
+
 ROLE_LEFT_CONTACT = 0
 ROLE_RIGHT_CONTACT = 1
 ROLE_CORE = 2
@@ -81,40 +35,35 @@ ROLE_NAMES = {0: "left_contact", 1: "right_contact", 2: "core",
 
 @dataclass
 class WindowConfig:
-    """窗口与降维的参数。每个都有几何含义，不是拍的。"""
+    """Geometric parameters for observation windows and target point selection."""
 
-    #: 传感器窗口 = E_protect 各向放大这么多倍。>1 才能让模型**学会丢掉**
-    #: 无关几何；等于 1 就等于提前把答案（哪些点相关）喂进输入了。
+
+
     window_scale: float = 1.6
-    #: 接触面邻域半径。取指垫尺度，决定 role 0/1 的范围。
+
     contact_radius_m: float = 0.0025
-    #: 连接核的管半径 = contact_radius_m 的这么多倍。核心是**桥接两个接触面**
-    #: 的材料，不是两指之间的一切；取太大 target 就降不干净。
+
+
     core_radius_scale: float = 2.0
-    #: 判定「挡住手指」的通道半宽余量：落在手指扫掠体内且不属于接触/核心的点。
+
     blocker_margin_m: float = 0.0005
-    #: 输入/目标点数。**固定值**——旧版按算子增删点数，单看点数就有
-    #: 82.9% 分类准确率（多数类基线 66.7%），是纯粹的捷径泄漏。
+
+
     n_input: int = 2048
     n_target: int = 512
-    #: target 要成立至少需要每侧多少个接触点
+
     min_contact_points: int = 12
 
 
 def _to_grasp_frame(X, gp):
-    """世界坐标 → 夹爪坐标（原点 TCP，x 闭合，y 指宽，z 接近）。"""
+    """Transform world points into the gripper frame centered at the TCP."""
     R = np.asarray(gp["R"], dtype=np.float64)
     tcp = np.asarray(gp["tcp"], dtype=np.float64)
     return (np.asarray(X, dtype=np.float64) - tcp) @ R
 
 
 def _resample(X, n, rng, extra=None):
-    """
-    重采样到**固定** n 点。不足则有放回补齐，过多则无放回抽取。
-
-    这一步是必须的：生长加点、挖除删点，如果保留原始点数，
-    「点数」本身就成了标签的代理特征。
-    """
+    """Resample to a fixed point count, using replacement only when needed."""
     if len(X) == 0:
         out = np.zeros((0, 3))
         return (out, None) if extra is None else (out, np.zeros(0, dtype=int))
@@ -124,40 +73,36 @@ def _resample(X, n, rng, extra=None):
 
 
 def classify_roles(P_world, gp, core, protect, cfg, spec=None):
-    """
-    给窗口内每个点分配角色。这就是**降维规则**本身。
-
-    返回 (roles, L) —— roles (n,) int，L (n,3) 夹爪坐标。
-    """
+    """Assign each point its contact, connecting, obstruction or nuisance role."""
     spec = spec or gm.GripperSpec()
     L = _to_grasp_frame(P_world, gp)
     n = len(L)
     roles = np.full(n, ROLE_GROWTH, dtype=np.int16)
 
-    # 赋值顺序 = 优先级，后写的覆盖先写的：外围 < 核心 < 阻挡 < 接触面。
 
-    # role 2：连接核 = **桥接两个接触面的材料**，不是「两指之间的一切」。
+
+
     #
-    # 用整个 E_core 盒当核心是错的：盒子里还有大量与这次抓取无关的材料
-    # （比如长在侧面、既不碰手指也不撑接触面的凸起），把它们留下来 target
-    # 就没降维干净 —— 实测确有变体因此保留比例 = 1.000。
+
+
+
     #
-    # 正确的核心是绕**夹持轴 p1→p2**的一根管：管内的材料决定两个接触面的
-    # 法线与它们之间的支撑，管外的材料对这次抓取不可辨识。
-    # 半径取接触面邻域的 core_radius_scale 倍，同时受指垫深度约束。
+
+
+
     r_core = cfg.contact_radius_m * cfg.core_radius_scale
-    axis_r = np.linalg.norm(L[:, 1:], axis=1)          # 到夹持轴(x轴)的距离
+    axis_r = np.linalg.norm(L[:, 1:], axis=1)
     in_core = ((axis_r <= r_core)
                & (np.abs(L[:, 0]) <= gp["jaw_width_m"] / 2.0 + cfg.contact_radius_m)
                & (np.abs(L[:, 2]) <= core.half_z_m))
     roles[in_core] = ROLE_CORE
 
-    # role 3：落在手指扫掠体内 = 手指真的会撞上它。注意 E_protect 现在是
-    # 两根手指的扫掠体之并，两指**之间**的空腔不在其中 —— 那里是物体本体，
-    # 不该算阻挡（旧的整块建模会把物体自己判成阻挡物）。
+
+
+
     roles[protect.mask(L, margin_m=cfg.blocker_margin_m)] = ROLE_BLOCKER
 
-    # role 0/1：两个接触面邻域。优先级最高。
+
     for p_key, role in (("p1", ROLE_LEFT_CONTACT), ("p2", ROLE_RIGHT_CONTACT)):
         p = np.asarray(gp[p_key], dtype=np.float64)
         near = np.linalg.norm(np.asarray(P_world, dtype=np.float64) - p, axis=1) \
@@ -263,17 +208,12 @@ def target_admits_grasp(target_pts, target_roles, gp, cfg):
 
 
 def extract_pair(P_world, gp, core, protect, cfg, rng, spec=None, meta=None):
-    """
-    从一个物体点云 + 一个已验证抓取，抽出一对 (复杂局部点云, 简化局部点云)。
-
-    P_world : (n,3) 物体表面点，世界坐标
-    gp      : `grasp_metrics.solve_grasp` 的输出
-    """
+    """Extract an observation–target pair from an object cloud and a verified grasp."""
     spec = spec or gm.GripperSpec()
     P_world = np.asarray(P_world, dtype=np.float64)
     L_all = _to_grasp_frame(P_world, gp)
 
-    # --- 传感器窗口：禁区外包 AABB 放大，让模型有无关几何可丢 ---
+
     in_win = protect.window_box(cfg.window_scale).mask(L_all)
     P_win = P_world[in_win]
     if len(P_win) == 0:
@@ -281,10 +221,10 @@ def extract_pair(P_world, gp, core, protect, cfg, rng, spec=None, meta=None):
 
     roles_win, _ = classify_roles(P_win, gp, core, protect, cfg, spec)
 
-    # --- input：窗口内全部点，固定 n ---
+
     inp, inp_roles = _resample(P_win, cfg.n_input, rng, roles_win)
 
-    # --- target：丢掉 role 4（外围生长），保留 0/1/2/3 ---
+
     keep = roles_win != ROLE_GROWTH
     tgt_src, tgt_src_roles = P_win[keep], roles_win[keep]
     tgt, tgt_roles = _resample(tgt_src, cfg.n_target, rng, tgt_src_roles)
@@ -311,8 +251,8 @@ def extract_pair(P_world, gp, core, protect, cfg, rng, spec=None, meta=None):
             "target_admits_grasp": bool(ok),
             "target_verdict": why,
             "jaw_width_mm": round(gp["jaw_width_m"] * 1e3, 3),
-            "contract": ("训练只用 input_points → target_points；roles 是审计/可选监督，"
-                         "默认不进网络输入。可行性由 target 现算，不是独立标签。"),
+            "contract": ('Training uses input_points and target_points. Roles are retained for audit and optional supervision.'
+                         'Roles are omitted from the default network inputs. Graspability is evaluated on the target.'),
         },
     }
     if meta:
@@ -321,7 +261,7 @@ def extract_pair(P_world, gp, core, protect, cfg, rng, spec=None, meta=None):
 
 
 # ---------------------------------------------------------------------------
-# demo / 自检
+
 # ---------------------------------------------------------------------------
 def _load_base(dir_solids, limit, kinds=None):
     d = Path(dir_solids)
@@ -342,12 +282,7 @@ def _load_base(dir_solids, limit, kinds=None):
 
 
 def _check_growth_reduction(args, core, wcfg, crit, spec, cfg_g, rng):
-    """
-    在 `out_growth` 的生长变体上验证降维真的起作用。
-
-    对同一个 base，base 与它的生长变体共用**同一个抓取**（生长按定义不碰保护域），
-    所以可以直接比较：变体的 target 应当回到 base 的规模，而 input 明显更大。
-    """
+    """Check that grown variants retain contact geometry and discard peripheral geometry."""
     gdir = Path(args.growth)
     recs = json.loads((gdir / "variants.json").read_text(encoding="utf-8"))["records"]
     base_dir = Path(args.dir)
@@ -392,31 +327,31 @@ def _check_growth_reduction(args, core, wcfg, crit, spec, cfg_g, rng):
         kept_v = sum(v for k, v in nv.items() if k != "growth")
         tgt_vs_base.append((kept_v, kept_b, nv["growth"], nb["growth"]))
 
-    print(f"\n[生长变体降维验证]  {len(ratios)} 个 base")
-    print(f"  {'保留比例':>10}{'变体保留点':>12}{'base 保留点':>12}"
-          f"{'变体丢弃':>10}{'base 丢弃':>10}")
+    print(f"\n[Grown variant reduction] {len(ratios)} bases")
+    print(f"  {'Retained fraction':>10} {'Variant kept':>12} {'Base kept':>12}"
+          f"{'Variant removed':>10} {'Base removed':>10}")
     for r, (kv, kb, gv, gb) in list(zip(ratios, tgt_vs_base))[:10]:
         print(f"  {r:>10.3f}{kv:>12}{kb:>12}{gv:>10}{gb:>10}")
     if not ratios:
-        return [("生长变体降维验证（无可用样本）", False)]
+        return [('No grown variants were available for the reduction check', False)]
     out = [
-        (f"生长变体保留比例中位 {np.median(ratios):.3f} < 1（外围确实被丢掉）",
+        (f"Median retained fraction {np.median(ratios):.3f} < 1",
          float(np.median(ratios)) < 1.0),
-        # 少数实例整个物体都落在手指闭合扫掠体内 -> 全部点都是 role 3（阻挡），
-        # 无可丢弃。这不是降维失效，而是暴露出那个抓取本身在**闭合过程**中会
-        # 撞到材料 —— 见下面的诊断。阈值放在 80%，例外单独报。
-        (f"{sum(1 for _,_,g,_ in tgt_vs_base if g>0)}/{len(tgt_vs_base)} 个变体丢掉了点（阈值 80%）",
+
+
+
+        (f"{sum(1 for _,_,g,_ in tgt_vs_base if g>0)}/{len(tgt_vs_base)} variants discard points (80% threshold)",
          sum(1 for _, _, g, _ in tgt_vs_base if g > 0) >= 0.8 * len(tgt_vs_base)),
-        ("变体保留的几何量与 base 同量级（降维回到了原模板规模）",
+        ('The retained variant geometry remains comparable in size to the base',
          all(0.4 <= kv / max(kb, 1) <= 2.5 for kv, kb, _, _ in tgt_vs_base)),
     ]
     return out
 
 
 def demo(args):
-    # 现有 out_solids_v3 是 2F-140 尺度（30–100 mm），RGI-14 包络只有 16 mm，
-    # 直接套会让窗口比物体还小。demo 阶段用旧夹爪口径验证**机制**，
-    # 尺度切换随模板重新生成一起做。
+
+
+
     if args.legacy_scale:
         cfg_g = {"gripper": {"min_gap_mm": 1.0, "max_gap_mm": 140.0, "stroke_mm": 139.0,
                              "max_normal_force_per_finger_N": 235.0,
@@ -437,11 +372,11 @@ def demo(args):
     picks = _load_base(args.dir, args.per_kind)
 
     print("=" * 96)
-    print(f"局部窗口 + 降维配对   来源 {args.dir}   实例 {len(picks)} 个"
-          f"   {'（旧 2F-140 口径，只验证机制）' if args.legacy_scale else '（RGI-14 口径）'}")
+    print(f"Local observation–target pairs from {args.dir}: {len(picks)} cases"
+          f"   {'Legacy 2F-140 scale for mechanism checks' if args.legacy_scale else 'RGI-14 scale'}")
     print("=" * 96)
-    hdr = (f"{'实例':<20}{'窗口/物体':>11}{'降维后占比':>11}"
-           f"{'接触':>8}{'核心':>7}{'阻挡':>7}{'丢弃':>7}   {'target 判定':<28}")
+    hdr = (f"{'Case':<20} {'Window/object':>11} {'Retained fraction':>11}"
+           f"{'Contact':>8} {'Core':>7} {'Obstruction':>7} {'Dropped':>7}   {'Target certificate':<28}")
     print(hdr)
     print("-" * 96)
 
@@ -450,10 +385,10 @@ def demo(args):
         N = gm.estimate_normals(P)
         res = gm.feasible_grasps(P, N, crit, n_search=args.n_search, max_pairs=args.max_pairs)
         if not res["feasible"]:
-            print(f"{iid:<20}{'—':>11}   base 无可行抓取，跳过")
+            print(f"{iid:<20} {'—':>11}   No feasible base grasp; skipping")
             continue
         gp = gm.solve_grasp(P, N, res["feasible"][0], tree=cKDTree(P), spec=spec)
-        # 保护域依赖**这次抓取**的张角与接触点，必须逐抓取构造。
+
         protect = spec_mod.protect_region(
             cfg_g, gp["jaw_width_m"],
             contact_pts_local=[tuple(v) for v in
@@ -462,7 +397,7 @@ def demo(args):
         pair = extract_pair(P, gp, core, protect, wcfg, rng, spec,
                             meta={"base_id": iid, "kind": kind})
         if pair is None:
-            print(f"{iid:<20}{'—':>11}   窗口内无点，跳过")
+            print(f"{iid:<20} {'—':>11}   No points in window; skipping")
             continue
         m = pair["meta"]; c = m["role_counts_in_window"]
         n_ok += int(m["target_admits_grasp"])
@@ -472,39 +407,39 @@ def demo(args):
               f"{c['blocker']:>7}{c['growth']:>7}   {m['target_verdict']:<28}")
 
     print("-" * 96)
-    print(f"  成对提取 {len(rows)} 个   target 判定可抓 {n_ok}/{len(rows)}")
+    print(f"  Extracted {len(rows)} pairs; {n_ok}/{len(rows)} targets are graspable")
 
-    # --- 自检：降维必须真的降维，且 target 必须是 input 的子集 ---
-    print(f"\n{'自检项':<52}{'结果':>10}")
+
+    print(f"\n{'Check':<52} {'Result':>10}")
     print("-" * 96)
     checks = []
     if rows:
         red = [r["meta"]["reduction_ratio"] for r in rows]
-        # 保留比例 = 1 对**没有外围生长的 base 模板是正确结果**（整个物体都是
-        # 可操作几何，没东西可丢）。真正要验的是「有生长时确实丢得掉」，
-        # 那个用 --growth 在生长变体上单独测。
-        checks.append(("保留比例 <= 1（不会凭空多出点）", all(x <= 1.0 + 1e-9 for x in red)))
-        checks.append((f"保留比例中位数 {np.median(red):.3f} < 1（base 上已有降维）",
+
+
+
+        checks.append(('Retained fraction <= 1', all(x <= 1.0 + 1e-9 for x in red)))
+        checks.append((f"Median retained fraction {np.median(red):.3f} < 1 for base cases",
                        float(np.median(red)) < 1.0))
-        checks.append(("input 点数全部等于设定值",
+        checks.append(('All observation point counts match the configured size',
                        all(len(r["input_points"]) == wcfg.n_input for r in rows)))
-        checks.append(("target 点数全部等于设定值",
+        checks.append(('All target point counts match the configured size',
                        all(len(r["target_points"]) == wcfg.n_target for r in rows)))
-        # 固定点数 ⇒ 点数不再携带标签信息
+
         ok_pts = {len(r["input_points"]) for r in rows} | {len(r["target_points"]) for r in rows}
-        checks.append((f"点数取值集合 = {sorted(ok_pts)}（不再泄漏标签）", len(ok_pts) <= 2))
-        # target ⊂ input 的表面（同一物体，最近邻应当极小）
+        checks.append((f"Observed point counts = {sorted(ok_pts)}", len(ok_pts) <= 2))
+
         worst = 0.0
         for r in rows:
             d, _ = cKDTree(r["input_points"].astype(np.float64)).query(
                 r["target_points"].astype(np.float64))
             worst = max(worst, float(d.max()))
-        checks.append((f"target 落在 input 表面上（最大最近邻 {worst*1e3:.3f} mm）",
+        checks.append((f"Targets lie on the observation surface (maximum nearest-neighbor distance {worst*1e3:.3f} mm)",
                        worst < 5e-3))
-        checks.append(("每对都有 T_world_from_grasp",
+        checks.append(('Every pair has T_world_from_grasp',
                        all(r["T_world_from_grasp"].shape == (4, 4) for r in rows)))
 
-    # --- 关键验证：在**生长变体**上，新长出来的几何必须被降维掉 ---
+
     if args.growth:
         gres = _check_growth_reduction(args, core, wcfg, crit, spec, cfg_g, rng)
         checks.extend(gres)
@@ -526,21 +461,12 @@ def demo(args):
             json.dumps({"window_config": asdict(wcfg),
                         "records": [r["meta"] for r in rows]},
                        ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"\n输出: {out/'pairs.json'} + {len(rows)} 个 npz")
+        print(f"\nWrote {out/'pairs.json'} and {len(rows)} NPZ files")
     return 0 if n_fail == 0 else 1
 
 
 def build(args):
-    """
-    批量生成训练集。
-
-    两个放大数据量的手段，都不花额外的判据时间：
-      1. **一个物体取多个抓取**。`feasible_grasps` 本来就返回一串可行抓取，
-         每个抓取定义一个不同的窗口 —— 同一物体的不同局部因此都进了数据集。
-         这也正好把「同一窗口可能有多个合法简化」这件事摆到训练数据里。
-      2. **base 的抓取直接复用到它的生长变体**上。生长按定义不碰保护域，
-         所以抓取不变，不需要对每个变体重跑判据（判据是这里的瓶颈）。
-    """
+    """Build the paired training data from a batch of bases."""
     if args.legacy_scale:
         cfg_g = {"gripper": {"min_gap_mm": 1.0, "max_gap_mm": 140.0, "stroke_mm": 139.0,
                              "max_normal_force_per_finger_N": 235.0,
@@ -572,12 +498,12 @@ def build(args):
             if f.exists():
                 variants_by_base.setdefault(rec["base_id"], []).append((rec, f))
 
-    # 优先选有生长变体的 base（它们才提供「复杂 -> 简化」的真实落差）
+
     order = ([b for b in variants_by_base if b in by_id]
              + [b for b in by_id if b not in variants_by_base])
     order = order[:args.num]
-    # 跨步分片，理由同 growth_sampler：连续切块会让各片的曲面族构成失衡
-    # （有生长变体的 base 排在最前面，连续切分会让第 0 片独占它们）。
+
+
     if args.shards > 1:
         order = order[args.shard::args.shards]
 
@@ -585,7 +511,7 @@ def build(args):
     (out / "pairs").mkdir(parents=True, exist_ok=True)
     records, n_skip = [], 0
     print("=" * 92)
-    print(f"批量生成配对数据集 -> {out}   base 上限 {len(order)}   每 base 取 {args.grasps} 个抓取")
+    print(f"Writing paired dataset to {out} from up to {len(order)} bases with {args.grasps} grasps per base")
     print("=" * 92)
 
     for bi, bid in enumerate(order):
@@ -599,7 +525,7 @@ def build(args):
             continue
         tree = cKDTree(P)
 
-        # 取彼此**接触点相距够远**的抓取，避免 k 个近乎相同的窗口
+
         chosen, used = [], []
         for cand in res["feasible"]:
             gp = gm.solve_grasp(P, N, cand, tree=tree, spec=spec)
@@ -634,7 +560,7 @@ def build(args):
                                     **{kk: vv for kk, vv in pair.items() if kk != "meta"})
                 records.append(pair["meta"])
         if (bi + 1) % 5 == 0:
-            print(f"  base {bi+1}/{len(order)}   已产出 {len(records)} 对", flush=True)
+            print(f"  Base {bi+1}/{len(order)}: generated {len(records)} pairs", flush=True)
 
     red = [r["reduction_ratio"] for r in records]
     adm = sum(r["target_admits_grasp"] for r in records)
@@ -645,8 +571,8 @@ def build(args):
         "target_admits_grasp": f"{adm}/{len(records)}",
         "window_config": asdict(wcfg),
         "gripper_scale": "legacy_2F-140" if args.legacy_scale else "RGI-14",
-        "caveat": ("v0：判据尚未修复（闭合扫掠未检查、曲率符号、接触球 margin 等），"
-                   "本数据集只用于回答「模型能否学会降维」，不作为最终物理标定。"),
+        "caveat": ('Version 0 predates fixes to the sweep, curvature and contact margin checks.'
+                   'This dataset supports geometry-reduction experiments only.'),
     }
     name = ("pairs.json" if args.shards == 1
             else f"pairs_shard{args.shard:03d}.json")
@@ -659,17 +585,17 @@ def build(args):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="局部窗口 + 降维配对")
+    ap = argparse.ArgumentParser(description='Extract local observation and simplified geometry pairs')
     ap.add_argument("--demo", action="store_true")
-    ap.add_argument("--build", action="store_true", help="批量生成训练集")
-    ap.add_argument("--num", type=int, default=60, help="最多用多少个 base")
-    ap.add_argument("--grasps", type=int, default=3, help="每个 base 取几个不同抓取")
+    ap.add_argument("--build", action="store_true", help='Build the paired training data')
+    ap.add_argument("--num", type=int, default=60, help='Maximum number of bases')
+    ap.add_argument("--grasps", type=int, default=3, help='Distinct grasp count per base')
     ap.add_argument("--grasp-sep-m", type=float, default=0.008,
-                    help="两个抓取的 TCP 至少相距这么远才算不同窗口")
+                    help='Minimum TCP separation between distinct windows')
     ap.add_argument("--shard", type=int, default=0,
-                    help="本进程处理第几片（0..shards-1）")
+                    help='Shard index (0 to shards-1)')
     ap.add_argument("--shards", type=int, default=1,
-                    help="总分片数。判据求解是 CPU 单线程的，多核机器上拆片并行跑")
+                    help='Total shards. Use separate shards for CPU parallelism.')
     ap.add_argument("--dir", default="out_solids_v3")
     ap.add_argument("--config", default=None)
     ap.add_argument("--task", choices=["pinch", "clamp"], default="pinch")
@@ -679,15 +605,15 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default=None)
     ap.add_argument("--growth", default=None,
-                    help="生长变体目录（如 out_growth），用于验证降维真的丢掉了外围")
+                    help='Grown variants used to check the rejection of peripheral geometry.')
     ap.add_argument("--growth-n", type=int, default=8)
     ap.add_argument("--legacy-scale", action="store_true",
-                    help="用 2F-140 口径跑（现有 out_solids_v3 是那个尺度）")
+                    help='Use the legacy 2F-140 geometry scale.')
     args = ap.parse_args(argv)
     if args.build:
         return build(args)
     if not args.demo:
-        ap.error("选一个入口：--demo（机制自检）或 --build（批量生成训练集）")
+        ap.error('Choose --demo for checks or --build to create the training dataset.')
     return demo(args)
 
 

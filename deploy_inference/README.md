@@ -11,17 +11,17 @@ With an externally provided [artifact snapshot](../ARTIFACTS.md), run from the r
 ```bash
 A=/path/to/taskgeo-artifacts
 python -B deploy_inference/examples/quickstart.py --planner rgi --device cpu \
-  --checkpoint "$A/weights/platform1_custom_gripper_rich30/taskgeo_platform1_custom_gripper_rich30.pt" \
-  --geometry "$A/weights/platform1_custom_gripper_rich30/gripper.json" \
-  --observation "$A/shared/fixtures/grasp_observation.npz"
+  --checkpoint "$A/platform1/platform1.pt" \
+  --geometry "$A/platform1/gripper.json" \
+  --observation "$A/sim/assets/fixtures/grasp_observation.npz"
 
 python -B deploy_inference/examples/quickstart.py --planner panda --device cpu \
-  --checkpoint "$A/weights/sim_panda_original_r60c/taskgeo_sim_panda_r60c.pt" \
-  --calibration "$A/weights/calibration/panda_geometry_e60.pt" \
-  --panda-mesh-dir "$A/shared/panda_collision/inference" \
-  --observation "$A/shared/fixtures/grasp_observation.npz"
+  --checkpoint "$A/sim/sim.pt" \
+  --calibration "$A/sim/calibration.pt" \
+  --panda-mesh-dir "$A/sim/assets/panda_collision/inference" \
+  --observation "$A/sim/assets/fixtures/grasp_observation.npz"
 ```
 
-For Platform 2, use the corresponding checkpoint and geometry pair from `weights/platform2_pgi14080_rich30/`. RGI validates the geometry digest recorded in the network configuration. The RGI result gives a base-frame pad-centre pose. The Panda result gives a world-frame TCP pose. Both are offline planning outputs.
+For Platform 2, use the corresponding checkpoint and geometry pair from `platform2/`. RGI validates the geometry digest recorded in the network configuration. The RGI result gives a base-frame pad-centre pose. The Panda result gives a world-frame TCP pose. Both are offline planning outputs.
 
 Use `--device cuda` with a compatible PyTorch build. For direct Python calls to the RGI API, set `TASKGEO_FROZEN_ROOT` and `RGI14_GEOMETRY_CONFIG` before importing the planner. For the Panda API, set `TASKGEO_PANDA_MESH_DIR` and pass `calibration` to `Backend.from_checkpoint`.

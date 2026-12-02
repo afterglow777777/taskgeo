@@ -96,7 +96,7 @@ def build_query12(grasp, cfg, jaw_width=None) -> np.ndarray:
 #:  - "graspnet_eval" (all GraspNet-scale data): back bar at z in (-30, -20) mm,
 #:    seeds built to clear it (tests/test_graspnet_generation_geometry.py), so
 #:    the gripper sits at -z and z is the approach direction -- same as ours;
-#:  - RGI profile: the fingers come in along -z ("接近段沿 -z 移入"), i.e. the
+#:  - RGI profile: the fingers come in along -z, i.e. the
 #:    gripper sits at +z; a 180 deg turn about x maps it onto ours (flip y, z).
 FLIP_YZ = np.array([1.0, -1.0, -1.0])
 

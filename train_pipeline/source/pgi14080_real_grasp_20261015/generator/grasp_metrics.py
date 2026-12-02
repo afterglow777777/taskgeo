@@ -1,47 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""
-grasp_metrics.py — 稳定抓取判据库（Ferrari–Canny / GraspIt! 口径）
-===================================================================
-
-用途
-----
-给定一个物体的点云 + 法线，判定**双指平行夹持**的稳定抓取可行区域：
-- 哪些点可以参与构成一个力封闭的抓取（"可行区域"）
-- 每个可行抓取好到什么程度（ε 品质）
-- 哪些形状参数会导致不可抓（反过来约束 template 的生成）
-
-判据来源
---------
-1. **GWS / 力封闭 / ε-metric**：Ferrari & Canny (1992)；GraspIt!（Miller et al.,
-   IEEE RAM 2004, Vol.11 No.4）第 2–4 节。
-   - 摩擦锥离散为 m 棱锥；每条锥边对应一个 unit-height 力向量
-   - ω_i = [f_i ; r_i × f_i] ∈ R^6
-   - 力封闭 ⟺ 0 ∈ Int(GWS)
-   - ε = 原点到 GWS 凸包最近 facet 的距离
-2. **度量选择**：GraspIt! 用 L1（各接触锥并集的凸包）；文献同时指出 L1 对
-   **独立驱动**的手指会严重低估能力，独立驱动应用 L∞（Minkowski 和）。
-   Quasi-static 双指平行夹爪（如 Robotiq 2F-140，单电机同步驱动）取
-   **Minkowski 和 + 单指法向力上限 1**，即 L∞ 一侧，锥尖 0 一并入集。
-3. **量纲解耦**：Ferrari–Canny 的 6D ε 把力 (N) 与力矩 (N·m) 混在一起不可比。
-   Mirtich & Canny (1994) 的修法是拆成 ε_f 与 ε_τ 分别计算 —— 本模块采用，
-   并把 ε_τ 除以物体包围球半径得到无量纲值。
-4. **接触几何**（平板指）：对径性 + 摩擦锥 + 开口 + 接触面积 + 接触面倾角。
-   - 对径性 (antipodal)：两接触外法线反平行偏差
-   - 摩擦锥：夹持轴必须同时落在两个接触点的摩擦锥内（θ ≤ atan μ）
-   - 接触面积：平板指不能是尖点接触，需要局部足够平坦
-   - 倾角：由局部曲面平坦度给出（与接触面积同源，同一组邻域统计）
-
-重要语义（不要绕过）
---------------------
-**单张零厚度曲面片在本判据下天然不可二指夹持**：夹爪要从两侧夹，需要两个
-法线近似反向的接触点；而开放曲面片的点云只有一个面，找不到反向法线对
-（球面/圆柱面这类闭合曲面例外，它们的对径点外法线本来就反向）。
-因此"可抓"这个概念对 template 本身是有条件的，模板库必须按判据重造形状参数，
-或者经由**生长（加厚度 / 缝合）**之后才能谈。
-
-依赖：numpy, scipy（ConvexHull, cKDTree）
-"""
+"""Ferrari–Canny grasp stability and contact mechanics."""
 
 from __future__ import annotations
 
@@ -52,89 +11,75 @@ import numpy as np
 from scipy.optimize import linprog
 from scipy.spatial import ConvexHull, cKDTree
 
-try:                     # scipy 版本间位置有变动
+try:
     from scipy.spatial import QhullError
 except ImportError:      # pragma: no cover
     from scipy.spatial.qhull import QhullError
 
 
 # ---------------------------------------------------------------------------
-# 材料常数：PLA 指垫（文献值，多来源一致）
+
 # ---------------------------------------------------------------------------
 PLA_PROPS = {
-    "E_Pa": 3.5e9,        # Young's modulus 3.5 GPa（多个来源一致）
+    "E_Pa": 3.5e9,
     "nu": 0.36,           # Poisson's ratio 0.35–0.36
     "shore_D": 80,        # Shore D 78–88 / Rockwell 85–88R
-    # 摩擦系数实测（PLA vs 钢）：0.448±0.011 (Polymers 2020, MDPI)、
+
     # 0.30±0.04 (ball-on-disc)、0.24 (SAE 1020)。
-    # 层纹垂直滑移方向可到 0.64–0.67（各向异性）。
+
     "mu_range": (0.24, 0.67),
-    "mu_default": 0.4,    # 保守中值
+    "mu_default": 0.4,
 }
 
 
 # ---------------------------------------------------------------------------
-# 参数
+
 # ---------------------------------------------------------------------------
 @dataclass
 class Criteria:
-    """
-    抓取判据参数。
+    """Thresholds and material parameters for the grasp certificate."""
 
-    **设计原则：每一个数都要有出处。**
-    - 夹爪几何 → Robotiq 2F-140 规格
-    - 摩擦系数 / 指垫材料常数 → PLA 文献（见 PLA_PROPS）
-    - 接触面积**不设阈值**：它由 Hertz 从局部曲率算出，经扭转摩擦矩进入 ε_τ
-    - 对径性阈值**不独立设**：由摩擦锥导出（两接触法线各可偏 θμ → 2θμ）
 
-    已被删掉的魔法参数（原值 → 为何删）：
-        tilt_max_deg 25°     拍的；审计显示它单独支配 18 个百分点的可抓率
-        area_min_m2 4mm²     拍的；现由 Hertz 接触面积 + τ_max 连续表达
-        patch_radius_m 3mm   拍的；现用曲率估计，与采样密度解耦
-        eps_f_min/eps_tau_min 筛选力为 0（实测），纯装饰
-    """
+    jaw_max_m: float = 0.140
+    jaw_min_m: float = 0.001
 
-    # --- 夹爪侧（规格）---
-    jaw_max_m: float = 0.140        # 2F-140 最大开口 140 mm
-    jaw_min_m: float = 0.001        # 指面接近闭合
 
-    # --- 摩擦（文献）---
-    mu: float = PLA_PROPS["mu_default"]   # PLA vs 钢 0.24–0.67，取 0.4 保守中值
+    mu: float = PLA_PROPS["mu_default"]
     cone_edges: int = 8
 
-    # --- 指垫材料（PLA，文献）---
+
     pad_E_Pa: float = PLA_PROPS["E_Pa"]
     pad_nu: float = PLA_PROPS["nu"]
-    pad_radius_m: float = 0.010     # 指垫等效接触半径（自己造，2F-140 指宽约 20 mm）
-    pad_kappa: float = 0.0          # 指垫曲率 1/m：0 = 平面；1/R_obj = 与物体共形的凹面
-    pad_conformal: bool = False     # True = 假设指垫与该点曲率完美匹配（理想共形上界）
-    grip_force_N: float = 20.0      # 标称夹持法向力（用于 Hertz）
-    object_rigid: bool = True       # 物体视为刚性：PLA 是较软的一方，主导变形
+    pad_radius_m: float = 0.010
+    pad_kappa: float = 0.0
+    pad_conformal: bool = False
+    grip_force_N: float = 20.0
+    object_rigid: bool = True
 
-    # --- 曲率估计 ---
+
     curv_k: int = 40
 
-    # --- 接触面完整性（生长/侵入的限度）---
-    # 判据必须用**相对基线**而不是绝对值：template 的接触面本身就在曲面上
-    # （球/柱面固有倾角可达 20°+），用绝对阈值会让所有样本贴着阈值擦边，
-    # 生长到别处加几个点就漂过阈值 —— 实测 25% 的失效是这么误判出来的。
-    tilt_delta_max_deg: float = 15.0   # 接触面倾角相对基线的最大增量
-    area_min_ratio: float = 0.50       # 接触面积相对基线的下限比例
-    area_min_m2: float = 4.0e-6        # 绝对面积保底
-    contact_probe_r_m: float = 0.006   # 接触面检查的邻域半径（指垫尺度）
 
-    # --- 指垫支撑接触模型（pad-support；标签与点云判定共用，见 pad_support_evaluate）---
-    #: δ：指垫从首次接触平面再"吃进"多深之内的材料算作支撑。0.3 mm =
-    #: 指垫柔顺量（configs/rgi14.json pad_compliance_mm = 0.15 mm，15 N 下 PLA
-    #: 指垫 + 物体表面的法向压入）+ 同量级的表面/打印平整度容差 0.15 mm。
-    #: 比它更浅的凹陷（槽、坑）被指垫桥接，不算失去支撑。
+
+
+
+    tilt_delta_max_deg: float = 15.0
+    area_min_ratio: float = 0.50       # Lower-bound check.
+    area_min_m2: float = 4.0e-6
+    contact_probe_r_m: float = 0.006
+
+
+
+
+
+
     contact_tolerance_m: float = 3.0e-4
-    #: 精确实体高度图的格子边长 c（点云用自适应值，见 pad_cell_for_points）。
+
     pad_cell_m: float = 5.0e-4
-    #: 点云自适应格子：c = max(pad_cell_m, pad_cell_spacing_factor × 中位最近邻间距)。
+
     pad_cell_spacing_factor: float = 1.5
 
-    # --- 硬判据 ---
+
     require_force_closure: bool = True
 
     def theta_mu_deg(self) -> float:
@@ -142,11 +87,11 @@ class Criteria:
 
     @property
     def antipodal_max_deg(self) -> float:
-        """对径偏差上限，由摩擦锥导出：两接触法线各自可偏 θμ。"""
+        """Antipodal tolerance of two friction-cone half angles."""
         return 2.0 * self.theta_mu_deg()
 
     def E_star(self) -> float:
-        """等效弹性模量。物体刚性时由 PLA 侧主导。"""
+        """Effective elastic modulus for the deforming pad and object."""
         e = self.pad_E_Pa / (1.0 - self.pad_nu ** 2)
         if not self.object_rigid:
             e *= 0.5
@@ -157,25 +102,19 @@ DEFAULT = Criteria()
 
 
 # ---------------------------------------------------------------------------
-# 几何基元：法线、摩擦锥、wrench
+
 # ---------------------------------------------------------------------------
 def orient_consistently(P, N, k=12, reference=None, return_components=False):
-    """
-    邻域一致性传播：沿 kNN 邻接图把法线统一到同一侧。
-
-    必要性：开放曲面片（尤其是平面）的"远离质心"规则会失效 —— 质心就落在曲面上，
-    点积 ≈ 0，符号由噪声决定，结果一半朝上一半朝下，会凭空造出假的"反向法线对"。
-    传播之后整张片朝向一致，假对自然消失。
-    """
+    """Propagate consistent surface-normal orientation along the k-nearest-neighbor graph."""
     P = np.asarray(P, dtype=np.float64)
     N = np.array(N, dtype=np.float64, copy=True)
     tree = cKDTree(P)
     _, idx = tree.query(P, k=min(k, len(P)))
     visited = np.zeros(len(P), dtype=bool)
-    # 必须对**每个连通分量**各起一次传播。只从 0 号点单次 DFS 的话，
-    # kNN 图上断开的孤岛（遮挡缺口、薄双层壁、分离的生长块）永远访问不到，
-    # 它们的法线会保留 PCA 的随机符号；`estimate_normals` 末尾那次整体翻转
-    # 是一次性全局翻转，修不了孤岛内部的不一致。
+
+
+
+
     comp = np.full(len(P), -1, dtype=np.int64)
     n_comp = 0
     for seed in range(len(P)):
@@ -197,13 +136,13 @@ def orient_consistently(P, N, k=12, reference=None, return_components=False):
                 stack.append(j)
         n_comp += 1
 
-    # 传播只保证**每个分量内部**一致；分量之间的相对朝向仍然任意，
-    # 所以整体朝向必须**逐分量**定，不能全局一次翻转。
+
+
     #
-    # 参考点要用**该分量自己的质心**，不能用全局参考点：远处的孤岛到全局参考点
-    # 的偏移量远大于它自身半径，`N·(p − ref)` 的符号会被偏移方向支配而不是被
-    # "朝外"支配，等于拿一个跟朝向无关的量在投票。单分量时分量质心就是全局
-    # 质心，行为与原来完全一致；调用方传入的 `reference` 在单分量时仍然生效。
+
+
+
+
     if n_comp > 1:
         for c in range(n_comp):
             m = comp == c
@@ -213,37 +152,30 @@ def orient_consistently(P, N, k=12, reference=None, return_components=False):
         ref = np.asarray(reference, dtype=np.float64)
         if np.einsum("ij,ij->i", N, P - ref).mean() < 0:
             N = -N
-    # 已知限制：对**近似平面**的孤岛，质心落在片上，这个投票同样退化
-    # （正是当初要做邻域传播的原因）。那种情况下分量内部仍然一致，
-    # 只是整片的朝内/朝外不确定，需要调用方用别的先验（如视线方向）定。
+
+
+
     return (N, comp) if return_components else N
 
 
 def estimate_normals(P, k=24, inward_reference=None, consistent=True):
-    """
-    PCA 法线估计（kNN 邻域最小奇异向量），朝向统一。
-
-    inward_reference : (3,) 或 None
-        物体的"内部参考点"（默认取点云质心）。法线统一朝**远离**该点的方向，
-        即经典凸物体的外法线。对孔壁（内壁）这类特殊情况由调用方传入
-        更合适的参考点，或事后整体翻转。
-    """
+    """Estimate normals from the smallest PCA direction in each local neighborhood."""
     P = np.asarray(P, dtype=np.float64)
     tree = cKDTree(P)
     _, idx = tree.query(P, k=min(k, len(P)))
     Q = P[idx]                                   # (N, k, 3)
     Qc = Q - Q.mean(axis=1, keepdims=True)
-    # (N,3,3) 协方差，取最小特征向量
+
     C = np.einsum("nki,nkj->nij", Qc, Qc)
     w, v = np.linalg.eigh(C)
-    N = v[:, :, 0]                               # 最小特征值对应的方向
+    N = v[:, :, 0]
     ref = P.mean(axis=0) if inward_reference is None else np.asarray(inward_reference)
     if consistent:
-        # 传给 orient_consistently 的 reference 让它**逐连通分量**定朝向；
-        # 断开的孤岛因此也能被摆正，而不是保留 PCA 的随机符号。
+
+
         N = orient_consistently(P, N, k=max(6, k // 2), reference=ref)
     d = P - ref
-    apart = np.einsum("ij,ij->i", N, d) > 0      # 多数投票决定整体朝内还是朝外
+    apart = np.einsum("ij,ij->i", N, d) > 0
     if apart.mean() < 0.5:
         N = -N
     return N
@@ -258,54 +190,29 @@ def tangent_basis(n):
 
 
 def cone_wrench_vertices(n, r, mu, m, tau_n_max=0.0):
-    """
-    单个接触点的 wrench 顶点集 —— **soft-finger** 接触模型。
-
-    接触力（硬指部分）：
-        f = a·(-n) + a·μ·t,  a ∈ [0,1], |t| ≤ 1
-    扭转（软指补充）：
-        |τ_n| ≤ τ_n_max = (2/3)·μ·F_n·a_hertz
-
-    为什么必须有扭转这一维：点接触（hard finger）下 r₁≈-r₂ 共线，两接触的力矩
-    都落在垂直于夹持轴的同一平面里，GWS 在 6D 中不满维，0 永远只能落在边界上 ——
-    即"点接触无法抵抗绕夹持轴转动"。加上扭转摩擦矩后，力矩子空间才成为 3D，
-    力封闭才可判定。
-
-    τ_n_max 的物理来源是 PLA 刚性指垫的 Hertz 接触半径（见 contact_model），
-    不是拍出来的"接触面积阈值"。
-
-    离散：m 条锥边 × 扭转取 ±最大，再加锥尖 0 → 2m+1 个顶点。返回 (2m+1, 6)。
-    """
+    """Return wrench vertices for a soft-finger contact, including torsion about the contact normal."""
     u, v = tangent_basis(n)
     phi = np.linspace(0.0, 2.0 * math.pi, m, endpoint=False)
     tang = np.cos(phi)[:, None] * u[None, :] + np.sin(phi)[:, None] * v[None, :]
-    f = -n[None, :] + mu * tang                      # (m,3)，法向分量 1
-    f = np.vstack([f, f])                            # 每方向两条扭转分支
+    f = -n[None, :] + mu * tang
+    f = np.vstack([f, f])
     sgn = np.concatenate([np.ones(m), -np.ones(m)])[:, None]
     tau = np.cross(np.tile(r, (len(f), 1)), f) + sgn * max(tau_n_max, 0.0) * n[None, :]
     out = np.hstack([f, tau])
-    return np.vstack([out, np.zeros(6)])             # 锥尖
+    return np.vstack([out, np.zeros(6)])
 
 
 # ---------------------------------------------------------------------------
-# 接触力学：PLA 刚性指垫（Hertz 接触）
+
 # ---------------------------------------------------------------------------
 def estimate_curvature(P, N, tree, i, k=40):
-    """
-    局部主曲率估计：在接触点的切平面坐标系里最小二乘拟合二次曲面
-        w = a·x² + b·xy + c·y²
-    主曲率 = 矩阵 [[2a, b], [b, 2c]] 的特征值。返回 (k1, k2)，|k1| ≥ |k2|。
-
-    这是让判据摆脱"魔法角度"的关键一步：接触面积由**曲率**决定，而不是由
-    某个拍出来的倾角阈值派生。平面 → (0,0)，球半径 R → (1/R, 1/R)，
-    柱半径 R → (1/R, 0)。
-    """
+    """Fit a quadratic surface in the tangent plane and estimate local principal curvatures."""
     p, n = P[i], N[i]
     kk = min(k + 1, len(P))
     _, idx = tree.query(p, k=kk)
     idx = np.atleast_1d(idx)[np.atleast_1d(idx) != i]
     if len(idx):
-        idx = idx[(N[idx] @ n) > 0.0]      # 只用同侧邻域
+        idx = idx[(N[idx] @ n) > 0.0]
     if len(idx) < 8:
         return 0.0, 0.0, 0.0
     Q = P[idx] - p
@@ -315,64 +222,40 @@ def estimate_curvature(P, N, tree, i, k=40):
     coef, *_ = np.linalg.lstsq(A, z, rcond=None)
     a, b, c = (float(t) for t in coef)
     ev = np.linalg.eigvalsh(np.array([[2 * a, b], [b, 2 * c]]))
-    # **必须保留符号**。Hertz 要的是有符号的曲率和 κ_rel = k1 + k2 − 2κ_pad，
-    # 凸/凹方向本该相消。先取 abs 会把鞍面（倒角、过渡面、环面管部）算错：
-    # 平衡鞍面 (+25, −25)/m 真实 κ_rel ≈ 0（近似共形，面积 ≈ 3.14e-4 m²），
-    # 取 abs 后 κ_rel = 50，面积算成 8.8e-7 m² —— **低估 355 倍**，
-    # 进而污染 τ_max、GWS 扭转项和力封闭判定。按**模**排序，但保留符号。
+
+
+
+
+
     k1, k2 = sorted((float(ev[0]), float(ev[1])), key=abs, reverse=True)
     rms = float(np.sqrt(np.mean((A @ coef - z) ** 2)))
     return k1, k2, rms
 
 
 def hertz_contact(k1, k2, F_N, E_star, pad_radius_m, rms_m=None, pad_kappa=0.0):
-    """
-    指垫压在曲面上的 Hertz 接触（球近似），**支持自定义指垫**。
-
-        κ_rel = (k1 + k2) − 2·pad_kappa      # 相对曲率
-        R_eff = 2/|κ_rel|                     # 共形时趋近 ∞
-        a     = (3·F·R_eff/(4·E*))^(1/3)      # 截断到指垫半径
-        A     = π·a²
-
-    pad_kappa = 0        平面指垫（默认）
-    pad_kappa = 1/R_obj  凹指垫，与物体曲率匹配 → κ_rel = 0 → 完全共形
-                         接触面积直接吃满指垫面积（比平面指垫大 2~3 个数量级）
-
-    指垫是**可制造的设计变量**（PLA 打印，想做多大/多弯都行），所以"接触面积不足"
-    不是物体的属性，而是"指垫没配对"—— 这是 co-design 的入口。
-    """
+    """Approximate Hertz contact between a pad and a curved surface."""
     ksum = k1 + k2 - 2.0 * pad_kappa
-    if abs(ksum) <= 1e-6:                  # 完全共形：指垫整面贴合
+    if abs(ksum) <= 1e-6:
         return pad_radius_m, math.pi * pad_radius_m ** 2, float("inf")
     R_eff = 2.0 / abs(ksum)
     a = (3.0 * F_N * R_eff / (4.0 * E_star)) ** (1.0 / 3.0)
-    a = min(a, pad_radius_m)               # 接触区不会超过指垫
+    a = min(a, pad_radius_m)
     return a, math.pi * a * a, R_eff
 
 
 def torsion_limit_mu(a_m, mu):
-    """
-    圆形接触区在摩擦下能传递的极限扭矩：
-        T_max = (2/3)·μ·F_n·a       （**均布压力**假设）
-    在 GWS 里法向力归一为 1，故返回 (2/3)·μ·a —— 这是 soft-finger 扭转摩擦矩的
-    物理来源，替代原先拍出来的"接触面积下限"。
-
-    口径说明（已知偏差，刻意不改数值）：这里的 2/3 对应**均布压力**；真正的
-    Hertz（抛物面）压力分布系数是 3π/16 ≈ 0.589，两者差约 13%，即当前实现
-    **高估**扭转能力 13%。改数值会让全部历史 ε_τ 再断一次代，而它不改变任何
-    布尔判据，故保留数值、在此标明口径。
-    """
+    """Return the torsion limit for uniform pressure over a circular contact patch."""
     return (2.0 / 3.0) * mu * a_m
 
 
 # ---------------------------------------------------------------------------
-# GWS / 力封闭 / ε
+
 # ---------------------------------------------------------------------------
 _DIR_CACHE = {}
 
 
 def unit_directions(dim, n, seed=0):
-    """均匀方向集。3D 用 Fibonacci 球面；高维用归一化高斯。"""
+    """Use Fibonacci sphere directions in 3D and normalized Gaussian directions otherwise."""
     key = (dim, n, seed)
     if key in _DIR_CACHE:
         return _DIR_CACHE[key]
@@ -392,22 +275,7 @@ def unit_directions(dim, n, seed=0):
 
 
 def support_eps(pts, dim, n_dir=None):
-    """
-    原点相对点集凸包的 ε（内切球半径），用支撑函数算：
-        ε = min_u  max_{x∈K} x·u
-    优点：对**退化点集**（凸包不满维）也稳健。
-    离散方向数不足会高估 ε，故 6D 取较密的采样。
-
-    口径说明（已知限制，刻意不改）：在本模块的实际用法里 **ε 不会变成负数**。
-    `cone_wrench_vertices` 末尾显式加了一个零顶点（锥尖，表示"可以不施力"），
-    于是 0 恒为 W 的成员，支撑函数 h(u) = max_x x·u ≥ 0 对所有方向成立，
-    ε = min_u h(u) 被地板在 0。
-    后果：`force_closure = eps_f > 0` 这个**布尔判据仍然正确**（力封闭要求
-    0 落在 GWS **内部**，而零顶点只让 0 落在边界上，此时 ε = 0），
-    但 ε 的数值无法用来衡量一个坏抓取"有多不可行"——所有不可行的都是 0。
-    要恢复带符号的 ε，需要在算 ε 时去掉锥尖顶点；那会改变全部历史数值，
-    且不影响任何判据结论，故保留现状并在此标明。
-    """
+    """Estimate the origin-centered convex-hull inradius by its minimum support value."""
     pts = np.asarray(pts, dtype=np.float64)
     n_dir = n_dir or (512 if dim == 3 else 4096)
     d = unit_directions(dim, n_dir)
@@ -416,10 +284,7 @@ def support_eps(pts, dim, n_dir=None):
 
 
 def hull_eps(pts):
-    """
-    凸包口径的 ε（保留作交叉校验）。返回 (eps, origin_inside)。
-    退化（维数不足）时 eps = 0.0。
-    """
+    """Return the convex-hull inradius and origin-inside flag. Degenerate hulls have zero radius."""
     pts = np.asarray(pts, dtype=np.float64)
     if len(pts) < 4:
         return 0.0, False
@@ -427,10 +292,10 @@ def hull_eps(pts):
         h = ConvexHull(pts)
     except QhullError:
         return 0.0, False
-    eq = h.equations                                # [A | b]，满足 A·x + b ≤ 0
+    eq = h.equations
     A, b = eq[:, :-1], eq[:, -1]
     na = np.linalg.norm(A, axis=1)
-    dist = -b / np.maximum(na, 1e-15)               # 0 在内部时 b<0 → dist>0
+    dist = -b / np.maximum(na, 1e-15)
     inside = bool(np.all(b <= 1e-9))
     eps = float(dist.min()) if inside else 0.0
     return eps, inside
@@ -476,14 +341,7 @@ def pair_wrench_metrics(p1, p2, n1, n2, com, mu, m, char_len,
 
 
 def contact_model(P, N, tree, i, crit):
-    """
-    接触点 i 的接触力学模型（PLA 刚性指垫）：
-
-        局部主曲率 (k1,k2)  →  Hertz 接触半径 a / 面积 A  →  扭转摩擦矩上限 τ_max
-
-    接触面积与接触半径**全部由曲率和材料常数推出**，不依赖点云采样密度，
-    也不需要任何"最小接触面积/最大倾角"的经验阈值。
-    """
+    """Build the local contact mechanics model at point i."""
     k1, k2, rms = estimate_curvature(P, N, tree, i, crit.curv_k)
     pk = (k1 + k2) / 2.0 if crit.pad_conformal else crit.pad_kappa
     a, area, R_eff = hertz_contact(k1, k2, crit.grip_force_N,
@@ -498,19 +356,19 @@ def contact_model(P, N, tree, i, crit):
 
 
 # ---------------------------------------------------------------------------
-# 单个抓取对的评估
+
 # ---------------------------------------------------------------------------
 def eval_pair(P, N, i, j, com, crit, char_len, tree, with_gws=True, patch_cache=None):
-    """检验一对接触点是否构成稳定抓取。返回 dict 或 None（几何预筛失败）。"""
+    """Evaluate a contact pair, returning None when the geometric prescreen fails."""
     p1, p2 = P[i], P[j]
     n1, n2 = N[i], N[j]
     d = p2 - p1
     L = float(np.linalg.norm(d))
     if L < 1e-9 or L < crit.jaw_min_m or L > crit.jaw_max_m:
         return None
-    ax = d / L                                       # 夹持轴：p1 → p2
+    ax = d / L
 
-    # 摩擦锥：夹爪在 p1 处推力方向 +ax 必须落在 -n1 的锥内；p2 处 -ax 落在 -n2 的锥内
+    # Friction-cone check.
     cos1 = float(-ax @ n1)
     cos2 = float(ax @ n2)
     th_mu = math.atan(crit.mu)
@@ -519,12 +377,12 @@ def eval_pair(P, N, i, j, com, crit, char_len, tree, with_gws=True, patch_cache=
     if th1 > th_mu + 1e-9 or th2 > th_mu + 1e-9:
         return None
 
-    # 对径性
+    # Antipodal contact geometry.
     anti = math.degrees(math.acos(np.clip(-float(n1 @ n2), -1.0, 1.0)))
     if anti > crit.antipodal_max_deg:
         return None
 
-    # 接触力学先算：Hertz 接触半径决定扭转摩擦矩，GWS 依赖它
+
     if patch_cache is not None:
         c1 = patch_cache[i]
         c2 = patch_cache[j]
@@ -539,10 +397,10 @@ def eval_pair(P, N, i, j, com, crit, char_len, tree, with_gws=True, patch_cache=
         "theta2_deg": math.degrees(th2),
         "antipodal_deg": anti,
         "axis": ax,
-        # GWS 的力矩参考点 = TCP（两接触点中点）。
-        # 不能用质心作参考点：重力恰好作用于质心，关于质心的重力矩恒为零，
-        # 于是"质心偏移产生的弯矩"这一项会被整个消掉 —— 生长出外围几何后
-        # 这个缺陷就会让判据失效。以 TCP 为参考点，力平衡与力矩平衡才完整。
+
+
+
+
         "ref_point": 0.5 * (p1 + p2),
         "area1": c1["area"], "area2": c2["area"],
         "a1": c1["a"], "a2": c2["a"],
@@ -557,13 +415,7 @@ def eval_pair(P, N, i, j, com, crit, char_len, tree, with_gws=True, patch_cache=
 
 
 def passes_full_criteria(g, crit):
-    """
-    硬判据，只保留物理来源明确的部分：
-        - 对径性 / 摩擦锥 / 开口窗口 → 已在 eval_pair 的几何预筛里
-        - 力封闭（0 严格位于耦合六维 GWS 内部，由 LP 验证）
-    接触质量**不设阈值**：ε_f、ε_τ 是连续量，阈值交给下游（Part2 的 ranker 或控制器）定。
-    这样判据里不再有拍脑袋的数。
-    """
+    """Apply the physical checks that remain after geometric prescreening."""
     fail = []
     if crit.require_force_closure and not g.get("force_closure", False):
         fail.append("no_force_closure")
@@ -571,12 +423,10 @@ def passes_full_criteria(g, crit):
 
 
 # ---------------------------------------------------------------------------
-# 可行区域搜索
+
 # ---------------------------------------------------------------------------
 def _prescreen(P, N, crit, n_search):
-    """
-    向量化预筛：返回通过 (开口 / 摩擦锥 / 对径性) 的候选点对 (I, J) 及其几何量。
-    """
+    """Vectorize the opening, friction-cone and antipodal prescreen."""
     Ntot = len(P)
     if n_search and n_search < Ntot:
         sel = np.linspace(0, Ntot - 1, n_search).astype(int)
@@ -596,25 +446,14 @@ def _prescreen(P, N, crit, n_search):
     nidot = -np.einsum("ik,jk->ij", M, M)            # -n_i · n_j
     anti = np.degrees(np.arccos(np.clip(nidot, -1.0, 1.0)))
     ok &= (anti <= crit.antipodal_max_deg)
-    ok &= np.triu(np.ones_like(ok, dtype=bool), 1)   # 无序对，去重
+    ok &= np.triu(np.ones_like(ok, dtype=bool), 1)   # Remove duplicate samples.
     I, J = np.nonzero(ok)
     return sel, I, J, anti[I, J], L[I, J]
 
 
 def feasible_grasps(P, N, crit=DEFAULT, com=None, n_search=1024,
                     max_pairs=600, with_gws=True, char_len=None):
-    """
-    搜索所有可行抓取，返回可行区域信息。
-
-    n_search : 参与搜索的降采样点数（全枚举 O(n²)，1024 → 52 万对）
-    max_pairs: 进入 GWS 计算的候选对上限（按对径偏差+锥余量排序后截断）
-
-    返回 dict：
-        feasible    : 通过完整判据的抓取列表（按 eps_f 降序）
-        region_mask : 长度 N 的 bool，该点是否属于可行区域
-        pair_pool   : 几何预筛通过的候选对数量
-        raw_pairs   : 预筛候选（未过完整判据）
-    """
+    """Find all feasible grasps and characterize their contact regions."""
     P = np.asarray(P, dtype=np.float64)
     N = np.asarray(N, dtype=np.float64)
     com = P.mean(axis=0) if com is None else np.asarray(com)
@@ -624,11 +463,11 @@ def feasible_grasps(P, N, crit=DEFAULT, com=None, n_search=1024,
     sel, I, J, anti, span = _prescreen(P, N, crit, n_search)
     n_pool = len(I)
     if n_pool > max_pairs:
-        # 排序：对径偏差越小、锥余量越大越优先
+        # Antipodal contact geometry.
         order = np.argsort(anti)[:max_pairs]
         I, J, anti, span = I[order], J[order], anti[order], span[order]
 
-    # 接触力学统计对每个候选点只需算一次（Hertz 半径决定扭转摩擦矩）
+
     patch_cache = {int(g): contact_model(P, N, tree, int(g), crit) for g in sel}
 
     feas, raw = [], []
@@ -644,7 +483,7 @@ def feasible_grasps(P, N, crit=DEFAULT, com=None, n_search=1024,
         if ok:
             feas.append(g)
     feas.sort(key=lambda x: (-x.get("eps_f", 0.0), -x.get("eps_tau", 0.0)))
-    # ε_f 与 ε_τ 是两个不同的目标，最优对不一定是同一个 —— 分别给出，避免报告混淆
+
     best_tau = max(feas, key=lambda x: x.get("eps_tau", 0.0)) if feas else None
 
     mask = np.zeros(len(P), dtype=bool)
@@ -665,39 +504,33 @@ def feasible_grasps(P, N, crit=DEFAULT, com=None, n_search=1024,
 
 
 # ---------------------------------------------------------------------------
-# 抓取位姿解算：从接触点对 → 可执行的夹爪参数（TCP / 姿态 / 张角 / 接近方向）
+
 # ---------------------------------------------------------------------------
 @dataclass
 class GripperSpec:
-    """平行夹爪几何（Robotiq 2F-140 量级），用于接近可行性与碰撞检查。"""
+    """Parallel-jaw gripper geometry for computing approach and collision constraints."""
     min_open_m: float = 0.001
     pad_depth_m: float = 0.022
     approach_distance_m: float = 0.060
     max_open_m: float = 0.140
-    finger_length_m: float = 0.045      # 指长（沿接近方向）
-    finger_width_m: float = 0.022       # 指宽（垂直于开合与接近）
-    finger_thickness_m: float = 0.008   # 指厚（开合方向的尺寸）
-    clearance_m: float = 0.002          # 安全间隙
-    #: 是否检查**闭合扫掠**（指块从张开宽度合拢到抓取张角时扫过的整段）。
-    #: 旧实现只检查张开态那一层，漏掉了整个闭合过程；实测 42 个被判 feasible
-    #: 的抓取里 29 个（69.0%）在该段内有材料，夹爪会先撞上它们。
-    #: 置 False 可复现旧行为做对比。
+    finger_length_m: float = 0.045
+    finger_width_m: float = 0.022
+    finger_thickness_m: float = 0.008
+    clearance_m: float = 0.002
+
+
+
+
     check_closure_sweep: bool = True
-    #: 接触点本身就落在 |x| = jaw/2 上，采样噪声会让邻近点略微越界；
-    #: 这个容差把它们排除在"阻挡"之外。
+
+
     closure_sweep_tol_m: float = 0.0005
     collision_geometry: str = "swept_fingers"
     backbar_depth_m: float = 0.0
 
 
 def approach_candidates(closing_axis, n=16):
-    """
-    接近方向的候选集：**垂直于闭合方向**的单位圆上均匀采样。
-
-    为什么要枚举：平行夹爪的两指沿闭合方向合拢，夹爪本体沿"接近方向"从外部移入，
-    而接近方向必然 ⊥ 闭合方向；在这个平面内它还是 1 个自由度（绕闭合轴的 roll），
-    由可达性与避障决定，不能猜。
-    """
+    """Sample approach directions on the unit circle orthogonal to the closing axis."""
     u, v = tangent_basis(closing_axis)
     phi = np.linspace(0.0, 2.0 * math.pi, n, endpoint=False)
     return np.cos(phi)[:, None] * u[None, :] + np.sin(phi)[:, None] * v[None, :]
@@ -744,12 +577,12 @@ def _finger_collision(P, tcp, closing, approach, jaw, spec):
 
 
 # ---------------------------------------------------------------------------
-# 指垫支撑接触模型（pad-support）—— 标签（精确实体）与点云判定共用同一判据
+
 # ---------------------------------------------------------------------------
-# 夹爪坐标系：x = 闭合轴，y = 指垫宽度方向，z = 接近方向；TCP 在原点。
-# 指垫足迹 |y| <= finger_width/2，|z| <= pad_depth/2，与
-# rgi14_spec.CoreEnvelope（pinch 任务）的 half_y / half_z 一致。
-# 手指 s ∈ {-1 (p1), +1 (p2)} 位于 x = s·w/2，从外向内（沿 -s·x）合拢。
+
+
+
+
 PAD_SIDES = (-1, 1)
 
 
@@ -1145,19 +978,7 @@ def pad_certificate_from_points(points, gp, spec, crit=None, view_dir=None, cell
 
 def grasp_params_from_pair(P, N, i, j, com=None, spec=None, obj_axis=None,
                            n_approach=16, tree=None):
-    """
-    从接触点对解算**完整可执行抓取参数**。
-
-    夹爪坐标系（列 = 基向量）：
-        x = 闭合方向（两指合拢方向，p1 → p2）
-        z = 接近方向（⊥ 闭合方向，在垂直平面内枚举后优选）
-        y = z × x
-    TCP = 两接触点中点。接近方向取"指块无碰撞且间隙最大"的那个候选。
-
-    返回 dict：tcp / R / closing_axis / approach_axis / approach_ok /
-               approach_options / jaw_width_m / pregrasp_tcp / pregrasp_dist_m /
-               roll（指宽方向相对参考轴的转角）
-    """
+    """Recover executable grasp geometry from the contact pair and collision checks."""
     P = np.asarray(P, dtype=np.float64)
     spec = spec or GripperSpec()
     tree = cKDTree(P) if tree is None else tree
@@ -1180,16 +1001,16 @@ def grasp_params_from_pair(P, N, i, j, com=None, spec=None, obj_axis=None,
     if not ok_opts:
         return None
     pool = ok_opts
-    # gap = inf 表示该方向周围**完全没有物体几何**，是最安全的情形。
-    # 旧实现把它映射成 -1e9（最差），于是只要存在任何有限间隙的候选，
-    # 真正空旷的方向就永远选不中 —— 与本函数自己的"取间隙最大者"相矛盾。
+
+
+
     best = max(pool, key=lambda o: (o["ok"], 1e9 if o["gap_m"] == float("inf") else o["gap_m"]))
     approach = best["approach"]
 
     y_hat = np.cross(approach, closing)
     R = np.column_stack([closing, y_hat, approach])
 
-    # roll 参考：物体主轴在垂直面上的投影方向（可作为指面长边对齐的参考）
+
     if obj_axis is None:
         com = P.mean(axis=0) if com is None else np.asarray(com)
         obj_axis = P[np.argmax(np.linalg.norm(P - com, axis=1))] - com
@@ -1197,7 +1018,7 @@ def grasp_params_from_pair(P, N, i, j, com=None, spec=None, obj_axis=None,
     a = a - (a @ closing) * closing
     roll = 0.0
     if np.linalg.norm(a) > 1e-9:
-        bu, bv = tangent_basis(closing)          # 垂直于闭合方向的一组基底
+        bu, bv = tangent_basis(closing)
         roll = math.degrees(math.atan2(a @ bv, a @ bu))
 
     D = spec.approach_distance_m
@@ -1237,18 +1058,7 @@ def external_wrench_margin(W6n, w_ext):
 
 def gravity_wrench_margin(gp, mass_kg, com, crit, N=None, P=None, char_len=None,
                           g=9.81):
-    """
-    **重力（含外围质量带来的弯矩）的完整判据** —— 生长之后才真正起作用的判据。
-
-    外 wrench（关于 TCP，与 GWS 同参考点）：
-        f_ext   = m·g·(−ẑ)
-        τ_ext   = (com − tcp) × f_ext        ← 这一项就是"质心偏移产生的弯矩"
-        w_ext   = [ f_ext/F_grip ; τ_ext/(F_grip·L) ]
-
-    为什么要单列弯矩项：生长会在外围增加质量，质心随之外移，r_com 增大，
-    弯矩项按 |r_com|·m·g 增长；即使净力仍被摩擦撑住，力矩也可能先超限
-    （绕 TCP 翻转 / 滑转）。只看 ε_f 或只看力平衡会漏掉这个失效模式。
-    """
+    """Evaluate gravity as a full wrench, including moment about the grasp center."""
     tcp = np.asarray(gp["tcp"], dtype=np.float64)
     r_com = np.asarray(com, dtype=np.float64) - tcp
     f_ext = np.array([0.0, 0.0, -float(mass_kg) * g])
@@ -1265,7 +1075,7 @@ def gravity_wrench_margin(gp, mass_kg, com, crit, N=None, P=None, char_len=None,
         W6 = (w1[:, None, :] + w2[None, :, :]).reshape(-1, 6)
     else:
         W6 = np.zeros((1, 6))
-    W6n = np.hstack([W6[:, :3], W6[:, 3:] / L])   # 力矩除以 L 统一量纲；力已是单位法向力口径
+    W6n = np.hstack([W6[:, :3], W6[:, 3:] / L])
     w_ext = np.concatenate([f_ext / F, tau_ext / (F * L)])
     margin, ok = external_wrench_margin(W6n, w_ext)
     return {
@@ -1277,10 +1087,7 @@ def gravity_wrench_margin(gp, mass_kg, com, crit, N=None, P=None, char_len=None,
 
 
 def gravity_margin(f_vertices, mass_kg, grip_force_N, g=9.81, up=(0.0, 0.0, 1.0)):
-    """
-    （简化版，保留作对照）只考虑力的重力裕度，忽略弯矩。
-    生产判据请用 gravity_wrench_margin。
-    """
+    """Force-only reference metric. Use gravity_wrench_margin for the full certificate."""
     f = np.asarray(f_vertices, dtype=np.float64)
     u = np.asarray(up, dtype=np.float64)
     u = u / max(np.linalg.norm(u), 1e-15)
@@ -1290,7 +1097,7 @@ def gravity_margin(f_vertices, mass_kg, grip_force_N, g=9.81, up=(0.0, 0.0, 1.0)
 
 
 def gws_forces(n1, n2, r1, r2, mu, m, tau_n_max1, tau_n_max2):
-    """取 GWS 的力部分顶点（给重力判据用）。"""
+    """Return the force components of the grasp-wrench-space vertices."""
     w1 = cone_wrench_vertices(n1, r1, mu, m, tau_n_max1)
     w2 = cone_wrench_vertices(n2, r2, mu, m, tau_n_max2)
     return (w1[:, None, :3] + w2[None, :, :3]).reshape(-1, 3)
@@ -1298,11 +1105,7 @@ def gws_forces(n1, n2, r1, r2, mu, m, tau_n_max1, tau_n_max2):
 
 def solve_grasp(P, N, pair, com=None, spec=None, tree=None, obj_axis=None,
                 n_approach=16, mass_kg=None, crit=None):
-    """
-    把 eval_pair 的几何判定补全为完整可执行抓取。
-
-    mass_kg 给定时额外计算**重力裕度**（需要 crit 提供 μ / 锥离散 / 夹持力）。
-    """
+    """Extend a contact-pair verdict to an executable grasp."""
     gp = grasp_params_from_pair(P, N, pair["i"], pair["j"], com=com, spec=spec,
                                 obj_axis=obj_axis, tree=tree, n_approach=n_approach)
     if gp is None:
@@ -1311,7 +1114,7 @@ def solve_grasp(P, N, pair, com=None, spec=None, tree=None, obj_axis=None,
                                     "antipodal_deg", "span_m", "area1", "area2",
                                     "tau_n_max1", "tau_n_max2")
                if k in pair})
-    # 保护域需要接触点与尺度（生长/侵入的"不可增加区域"由这些量定义）
+
     gp["p1"] = np.asarray(P[pair["i"]], dtype=np.float64)
     gp["p2"] = np.asarray(P[pair["j"]], dtype=np.float64)
     gp["char_len"] = float(np.linalg.norm(P - np.asarray(com if com is not None
@@ -1332,7 +1135,7 @@ def solve_grasp(P, N, pair, com=None, spec=None, tree=None, obj_axis=None,
 
 
 # ---------------------------------------------------------------------------
-# 形状参数反推：什么样的曲面才可能可抓
+
 # ---------------------------------------------------------------------------
 def protected_region_mask(X, gp, spec=None, margin_m=0.001, contact_radius_m=None):
     envelope = protection_for_grasp(gp, spec, contact_radius_m)
@@ -1342,15 +1145,7 @@ def protected_region_mask(X, gp, spec=None, margin_m=0.001, contact_radius_m=Non
 
 def growth_anchors(P, gp, spec=None, n_bins=48, outside=True, margin_m=0.001,
                    max_radius_frac=0.5, rng=None):
-    """
-    在保护域**之外**（outside=True，供生长用）或**之内**（outside=False，供侵入用）
-    挑选可放置子基元的锚点。
-
-    锚点取自物体表面点，且要求以 max_radius_frac·R_obj 为半径的子基元
-    完全不触及保护域（生长）／至少中心落在保护域内（侵入）。
-
-    返回 anchors (k,3), 以及可用的最大子基元半径 (k,)
-    """
+    """Find primitive-placement anchors inside or outside the protected region."""
     spec = spec or GripperSpec()
     rng = rng or np.random.default_rng(0)
     P = np.asarray(P, dtype=np.float64)
@@ -1371,21 +1166,7 @@ def growth_anchors(P, gp, spec=None, n_bins=48, outside=True, margin_m=0.001,
 
 
 def contact_intact(P_new, gp, crit, spec=None, tol_m=0.004, baseline=None):
-    """
-    **接触面完整性检查（相对基线）**：生长/侵入之后，原抓取的两个接触面是否还成立。
-
-    判据（全部是相对量，避免固有曲率造成的擦边误判）：
-        失效 ⟺ 接触点位移 > tol_m
-              ∨ 倾角增量 > tilt_delta_max_deg
-              ∨ 面积 < max(area_min_ratio × 基线面积, area_min_m2)
-
-    baseline: {"tilt": [t1,t2], "area": [a1,a2]}，在 base 上调一次建立。
-              baseline=None 时只测量并返回指标。
-
-    定位说明：这是**当前阶段的合理过渡** —— 用局部几何量判断失效，保证生长过程
-    物理上站得住。最终形态应由纯几何保护域（`protected_region_mask`）直接判定，
-    不依赖任何力学/判据量，因为下游模型要学的是几何的抽象概念。
-    """
+    """Check whether both baseline contact surfaces survive a geometry intervention."""
     spec = spec or GripperSpec()
     P_new = np.asarray(P_new, dtype=np.float64)
     tree = cKDTree(P_new)
@@ -1396,12 +1177,12 @@ def contact_intact(P_new, gp, crit, spec=None, tol_m=0.004, baseline=None):
         dist, idx = tree.query(p0)
         out[f"d{tag}"] = float(dist)
         if dist > tol_m:
-            out.update(ok=False, reason=f"接触点{tag}位移 {dist*1000:.2f}mm")
+            out.update(ok=False, reason=f"Contact point {tag} displacement: {dist*1000:.2f} mm")
             return out
         idx = int(idx)
         nb = [j for j in tree.query_ball_point(P_new[idx], r_probe) if j != idx]
         if len(nb) < 6:
-            out.update(ok=False, reason=f"接触面{tag}采样不足")
+            out.update(ok=False, reason=f"Too few samples in contact patch {tag}")
             out["area"].append(0.0); out["tilt"].append(180.0)
             return out
         Q = P_new[nb]
@@ -1409,13 +1190,13 @@ def contact_intact(P_new, gp, crit, spec=None, tol_m=0.004, baseline=None):
         Qc = Q - Q.mean(0)
         _, _, vt = np.linalg.svd(Qc, full_matrices=False)
         nl = vt[2]
-        # 高度要相对**拟合平面**量，而 SVD 拟合的平面过邻域**质心**、不过查询点
-        # n0。用 n0 当原点等于给每个样本加一个常数偏置（正好是矢高）：
-        # R=30mm、探针 6mm 时倾角 2.85° vs 正确的 1.91°，50% 相对误差；
-        # 而曲率在生长前后本来就会变，这个偏置不会在 delta 里抵消。
+
+
+
+
         h = Qc @ nl
         rms = float(np.sqrt(np.mean(h ** 2)))
-        # 面内半径则应从**接触点**量起 —— 那是指垫接触斑的半径，不是邻域质心的。
+
         h0 = (Q - n0) @ nl
         dperp = (Q - n0) - np.outer(h0, nl)
         rr = np.linalg.norm(dperp, axis=1)
@@ -1426,7 +1207,7 @@ def contact_intact(P_new, gp, crit, spec=None, tol_m=0.004, baseline=None):
         out["tilt"].append(tilt)
         out["area"].append(a_eff)
 
-    if baseline is None:                      # 只测量
+    if baseline is None:
         out["baseline"] = {"tilt": out["tilt"], "area": out["area"]}
         return out
 
@@ -1436,53 +1217,43 @@ def contact_intact(P_new, gp, crit, spec=None, tol_m=0.004, baseline=None):
         lo = max(crit.area_min_ratio * ba, crit.area_min_m2)
         if dt > crit.tilt_delta_max_deg:
             out.update(ok=False,
-                       reason=f"接触面{tag}倾角增量 {dt:.1f}° > {crit.tilt_delta_max_deg:.0f}°"
+                       reason=f"Contact patch {tag} tilt increase {dt:.1f} deg > {crit.tilt_delta_max_deg:.0f} deg"
                               f"（{bt:.1f}°→{out['tilt'][i]:.1f}°）")
             return out
         if out["area"][i] < lo:
             out.update(ok=False,
-                       reason=f"接触面{tag}面积 {out['area'][i]*1e6:.2f}mm² < "
-                              f"{lo*1e6:.2f}mm²（基线 {ba*1e6:.2f}）")
+                       reason=f"Contact patch {tag} area {out['area'][i]*1e6:.2f} mm2 < "
+                              f"{lo*1e6:.2f} mm2 (baseline {ba*1e6:.2f})")
             return out
     return out
 
 
 def min_curvature_radius(crit=DEFAULT, a_min_m=None):
-    """
-    由 Hertz 反推局部曲率半径下限。
-
-        a = (3·F·R/(4·E*))^(1/3)  ⇒  R_min = 4·E*·a_min³ / (3·F)
-
-    a_min 是"可接受的接触半径下限"。默认取指垫半径的 10%（= 1 mm）—— 这是个
-    工程约定，不是物理常数，所以显式暴露成参数，由使用方按需要覆盖。
-    """
+    """Invert the Hertz contact formula for the minimum local curvature radius."""
     a_min = a_min_m if a_min_m is not None else crit.pad_radius_m * 0.1
     return 4.0 * crit.E_star() * a_min ** 3 / (3.0 * crit.grip_force_N)
 
 
 def antipodal_arc_min_deg(crit=DEFAULT):
-    """
-    对径点存在性对周向弧角的要求：曲面周向至少覆盖 180°，
-    否则找不到法线反向的一对接触点。这个下界是几何的，与材料无关。
-    """
+    """Return the minimum circumferential arc needed for opposed normals."""
     return 180.0
 
 
 if __name__ == "__main__":
     c = Criteria()
-    print("CRITERIA  (每个数都要有出处)")
+    print('Grasp criteria')
     print("-" * 72)
     for k, v in asdict(c).items():
         print(f"  {k:22s} {v}")
     print("-" * 72)
-    print("导出量（都不是拍的，由上面推出来）")
-    print(f"  摩擦锥半角 θμ            {c.theta_mu_deg():.2f}°   (= atan(μ))")
-    print(f"  对径偏差上限              {c.antipodal_max_deg:.2f}°   (= 2θμ)")
-    print(f"  等效模量 E*               {c.E_star()/1e9:.3f} GPa (= E/(1-ν²))")
-    print(f"  曲率半径下限 R_min        {min_curvature_radius(c)*1000:.2f} mm "
-          f"(Hertz, a_min = 10% 指垫半径)")
-    print(f"  对径点所需最小周向弧角     {antipodal_arc_min_deg(c):.0f}°  (几何)")
+    print('Derived values')
+    print(f"  Friction cone half-angle {c.theta_mu_deg():.2f} deg (= atan(mu))")
+    print(f"  Maximum antipodal deviation {c.antipodal_max_deg:.2f} deg (= twice the half-angle)")
+    print(f"  Effective modulus {c.E_star()/1e9:.3f} GPa (= E/(1-nu**2))")
+    print(f"  Minimum curvature radius {min_curvature_radius(c)*1000:.2f} mm "
+          f"(Hertz, minimum radius = 10% of pad radius)")
+    print(f"  Minimum antipodal circumferential arc {antipodal_arc_min_deg(c):.0f} deg (geometric)")
     print("-" * 72)
-    print("PLA 材料常数（文献）")
+    print('PLA material parameters')
     for k, v in PLA_PROPS.items():
         print(f"  {k:22s} {v}")

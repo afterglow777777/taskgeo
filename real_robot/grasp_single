@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# 单物体抓取流程测试：感知/规划用 camtest，运动规划和夹爪闭合用 taskgeo_rebot_20261109。用法见 ./grasp_single --help
+# Run single-object perception and grasp execution. See ./grasp_single --help.
 set -euo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REBOT="${TASKGEO_ROBOT_DEPLOYMENT_ROOT:-$HERE/hardware_runtime}"
 PY="${CAMTEST_PY:-$REBOT/.venv/bin/python}"
-# 与 1109 的 ./grasp、./clear_table 共用锁：同一时间只能有一个程序用机械臂和相机
+# Share deployment locks so only one process uses the arm and camera at a time.
 for other in "$REBOT/.clear_table.lock"; do
   if [[ -e "$other" ]] && ! flock -n "$other" true; then
-    echo "另一个入口正在使用机械臂/相机（$other），请先结束它。" >&2; exit 2
+    echo "Another process is using the arm or camera ($other). Stop it first." >&2; exit 2
   fi
 done
 exec 9>"$REBOT/.grasp.lock"
-flock -n 9 || { echo '已有抓取入口正在运行，请先结束上一任务。' >&2; exit 2; }
+flock -n 9 || { echo 'Another grasp process is running. Stop it first.' >&2; exit 2; }
 exec "$PY" "$HERE/grasp_single.py" "$@"

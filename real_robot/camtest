@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# camtest：只用相机跑到"需要机械臂"之前的全流程。用法见 ./camtest --help
+# Run camera-only perception and grasp planning. See ./camtest --help.
 set -euo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REBOT="${TASKGEO_ROBOT_DEPLOYMENT_ROOT:-$HERE/hardware_runtime}"

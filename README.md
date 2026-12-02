@@ -1,35 +1,55 @@
 # TaskGeo
 
-Code for **Task-guided attention for generalized robotic manipulation** by Xingyu Chen, Senyuan Mu, Zhengrong Ling and Yajing Shen.
+Code for **Task-guided attention for generalized robotic manipulation**. TaskGeo learns action-conditioned geometry from partial observations and ranks grasp and fingertip candidates using geometric and physical checks.
 
-TaskGeo generates contact-conditioned shape and action pairs, learns task-relevant geometry from partial point clouds, and combines learned geometry with analytical checks to select actions. A candidate action $\psi$ specifies a tool pose and a 12-component query $q_\psi$. The network predicts retained and completed geometry, observed-point normals and contact weights, and candidate-level margins.
+## Dependencies
 
-## Installation and first check
+- The planner needs Python 3.9 or later, NumPy 1.x, SciPy, scikit-image and PyTorch. Install the planner with the editable package below.
+- The CPU demo uses PyBullet for physics and rendering and OpenCV for MP4 encoding. It runs without a robot or a GPU.
+- The default data-generation and training workflow uses Linux, CUDA PyTorch, Warp and a persistent workspace. See the [training environment instructions](train_pipeline/README.md).
 
-The repository contains source code, configurations and tests. Full inference and experiment replay require external checkpoints, observations and simulator assets. The [artifact index](ARTIFACTS.md) gives the checkpoint identities and planned dataset layout.
+## Installation and single-object grasp demo
 
-Use Python 3.9 or later. The module READMEs describe the dependencies for CPU verification, CUDA inference, training and simulator execution.
+Clone the repository and run:
 
 ```bash
-cd simulation/push_press
-python -B -m unittest discover -s tests -v
+git clone https://github.com/afterglow777777/taskgeo.git
+cd taskgeo
+conda create -n taskgeo-demo -c conda-forge python=3.9 "numpy<2" pybullet
+conda activate taskgeo-demo
+python -m pip install torch "opencv-python<4.12" huggingface_hub
+python -m pip install -e deploy_inference
+hf download Afterglow777/taskgeo --repo-type dataset --revision 77ae6ce8a79d7728be7d401a7c832a1fdb9b5c7f --local-dir taskgeo-artifacts
+python -B examples/single_object_grasp.py --sim-dir taskgeo-artifacts/sim --output runs/single-object
 ```
 
-This CPU check uses deterministic synthetic inputs to exercise the fingertip parser and candidate ranking. Install NumPy and SciPy in the active Python environment before running it.
+The demo captures a simulated depth observation of one box, plans with the published Panda checkpoint and executes the grasp with a floating Panda gripper. It writes `grasp.mp4`, `result.json` and `trace.json` under `runs/single-object`. The success check requires a sustained lift with two-finger contact. See the [download and input details](ARTIFACTS.md).
 
-## Repository guide
+## Generate data
 
-| Task | Entry point |
-| --- | --- |
-| Generate contact-conditioned examples, labels and unified models | [Training pipeline](train_pipeline/README.md) |
-| Plan a grasp from a saved RGB-D point cloud | [Panda and RGI grasp planners](deploy_inference/README.md) |
-| Recalculate and replay simulation grasp evaluation | [PyBullet](simulation/pybullet_grasp/README.md) and [Isaac Sim](simulation/isaac_grasp/README.md) |
-| Inspect and verify the simulated fingertip experiments | [Isaac Sim pushing and pressing](simulation/push_press/README.md) |
-| Recompute head-clearance, insertion and lever choices | [Task constraints](simulation/task_constraints/README.md) |
-| Inspect the Platform 1 grasping and decluttering adapter | [Physical grasping](real_robot/README.md) |
+Prepare and verify a workspace using the [training instructions](train_pipeline/README.md). From the repository root, point `RUN` to the workspace prepared in the training guide and generate the grasp and fingertip labels:
 
-The fingertip code follows the execution-locked Panda `original_r60c` experiment. It uses gated completion and predicted contact geometry, local physical checks and the three learned friction, support and clearance margins. Push candidates are ordered by contact height, then by contact score. Press candidates are ordered by contact score. [Fingertip implementation and protocol](simulation/push_press/README.md)
+```bash
+cd train_pipeline
+RUN=../../taskgeo-run
+python -B -m taskgeo_train run "$RUN" --stage generate --foreground
+python -B -m taskgeo_train verify "$RUN" data
+```
 
-## Citation and assets
+## Train a model
 
-Use [CITATION.cff](CITATION.cff) to cite the software and manuscript. See [artifact coverage](ARTIFACTS.md) for data and checkpoints, and [source notices](THIRD_PARTY_NOTICES.md) for upstream code and assets.
+From `train_pipeline`, use the same workspace after the data checks pass:
+
+```bash
+python -B -m taskgeo_train run "$RUN" --stage train --foreground
+python -B -m taskgeo_train verify "$RUN" model
+```
+
+The final checkpoint path and verification results are in `$RUN/RUN_SUMMARY.json`.
+
+## Test and evaluate
+
+- **Inference on a saved point cloud.** The [grasp planner guide](deploy_inference/README.md) has commands for Panda and the two hardware profiles. Supply the matching checkpoint and gripper JSON for each hardware profile.
+- **Fingertip parser tests.** From the repository root, run `(cd simulation/push_press && python -B -m unittest discover -s tests -v)`.
+- **Published evaluation records.** Recompute simulation results with `python -B simulation/summarize.py taskgeo-artifacts/sim/data/evaluation`. See the module instructions for [PyBullet grasping](simulation/pybullet_grasp/README.md), [Isaac grasping](simulation/isaac_grasp/README.md), [pushing and pressing](simulation/push_press/README.md) and [workspace task constraints](simulation/task_constraints/README.md) for the corresponding runtime and benchmark inputs.
+- **Physical grasping and decluttering.** See the [hardware adapter guide](real_robot/README.md) for the separate robot setup.
