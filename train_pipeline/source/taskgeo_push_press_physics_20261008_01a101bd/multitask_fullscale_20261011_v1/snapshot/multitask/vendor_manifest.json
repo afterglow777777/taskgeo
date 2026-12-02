@@ -1,0 +1,37 @@
+[
+  {
+    "source": "solid_growth.py",
+    "relative_path": "vendor/solid_growth.py",
+    "sha256": "807d3cc6d70a653f742e5e899c8d3446225c0ec30e340e0d0f0e589f23175f4e"
+  },
+  {
+    "source": "taskgeo.py",
+    "relative_path": "vendor/models/taskgeo.py",
+    "sha256": "96b64a52924304bb82917f9e087ece20cf665f641ccd5f827d7b683b8e5867b5"
+  },
+  {
+    "source": "train_select.py",
+    "relative_path": "vendor/models/train_select.py",
+    "sha256": "9a15ce4fa5f106c3b2826818c7b81387b52e1a578a5d3ed871401fd6ff0d0d4f"
+  },
+  {
+    "source": "data.py",
+    "relative_path": "vendor/models/data.py",
+    "sha256": "1a26e824fc043fb5abb7e378d9e466d51fdc0696da3439449bb434d645ddca0a"
+  },
+  {
+    "source": "panda_collision_check.py",
+    "relative_path": "vendor/panda_collision_check.py",
+    "sha256": "48aba5487de56736556d8f55c8b0f9431795b5886be55074abbd3691c58b0ff7"
+  },
+  {
+    "source": "finger.obj",
+    "relative_path": "vendor/panda_collision/finger.obj",
+    "sha256": "c05dee2e2770ac3d45a097cec4a9d758e279ebdb7dc550eb249571c4690a6476"
+  },
+  {
+    "source": "hand.obj",
+    "relative_path": "vendor/panda_collision/hand.obj",
+    "sha256": "a216bedc742a736f2c6cab010c6014475fe5f7b5ed53e371509adf885df618a2"
+  }
+]

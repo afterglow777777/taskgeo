@@ -1,0 +1,25 @@
+{
+  "method": "contact_graspnet",
+  "status": "ready_to_start",
+  "command": [
+    "{artifact_root}/benchmark_object_sets_20261024/models/contact_graspnet/env/bin/python",
+    "-B",
+    "{artifact_root}/multi_dataset_benchmark_20261024/planners/contact/worker.py",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}"
+  ],
+  "env": {
+    "LD_LIBRARY_PATH": "{artifact_root}/benchmark_object_sets_20261024/models/contact_graspnet/env/lib/python3.10/site-packages/nvidia/cuda_nvrtc/lib:{artifact_root}/benchmark_object_sets_20261024/models/contact_graspnet/env/lib/python3.10/site-packages/nvidia/cublas/lib:{artifact_root}/benchmark_object_sets_20261024/models/contact_graspnet/env/lib/python3.10/site-packages/nvidia/cudnn/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/nccl/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/nvtx/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/nvjitlink/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/curand/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cufile/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cuda_runtime/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cuda_nvrtc/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cuda_cupti/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cublas/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cusparse/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cufft/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cudnn/lib:{artifact_root}/env_isaaclab/lib/python3.11/site-packages/nvidia/cusolver/lib:/usr/local/cuda/lib64",
+    "TF_FORCE_GPU_ALLOW_GROWTH": "true",
+    "TF_NUM_INTRAOP_THREADS": "2",
+    "TF_NUM_INTEROP_THREADS": "2",
+    "CUDA_LAUNCH_BLOCKING": "1"
+  },
+  "gpu_memory_mib": 2500,
+  "startup_timeout_s": 600,
+  "native_forward_verified": true,
+  "compatibility_note": "Native real-scene forward passed with CUDA_LAUNCH_BLOCKING=1; asynchronous mode failed with illegal address. Source kernels and weights remain unchanged.",
+  "native_forward_receipt": "{artifact_root}/multi_dataset_benchmark_20261024/reports/native_startup_contact_graspnet.json"
+}

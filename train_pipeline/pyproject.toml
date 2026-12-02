@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "taskgeo_train"
+version = "2026.11.8"
+description = "New gripper -> grasp data -> labels -> push/press data -> unified TaskGeo model"
+requires-python = ">=3.8"
+
+[tool.setuptools]
+packages = ["taskgeo_train"]
+
+[tool.setuptools.package-data]
+taskgeo_train = ["templates/*"]

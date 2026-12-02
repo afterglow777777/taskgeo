@@ -1,0 +1,18 @@
+{
+  "baseline_root": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014",
+  "settings_original_path": "artifacts/taskgeo_rich_contact_full_20261004_01a101bd/source_generator_config.json",
+  "settings_original_sha256": "8816743582969f034987ed4817ed47a634c6d337a8b9b017d272311608691df5",
+  "settings_derived_sha256": "a65ecfce0aaa9ea3b9235012be79e49e20a7777643e8ef979eae040afc14808b",
+  "geometry_sha256": "3258b2d7f65d05270421fb02320ce7396374d44b463e3f9f05acba74d5fd196d",
+  "allowed_generation_changes": [
+    "config.gripper",
+    "config.physics.normal_force_per_finger_N"
+  ],
+  "generation_args_unchanged": true,
+  "training_policy": "cold rich all heads; large batch/LR first30; no evaluation",
+  "eval_entry_reference": {
+    "grasp": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/grasp_results_curve_20261011/unified_r30c_v1/run_all.py",
+    "push_press": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/control/continue_physical.py"
+  },
+  "evaluation_authorized": false
+}

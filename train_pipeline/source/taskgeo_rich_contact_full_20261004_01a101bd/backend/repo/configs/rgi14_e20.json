@@ -1,0 +1,138 @@
+{
+  "gripper": {
+    "name": "RGI-14_reference_with_assumed_pads",
+    "min_gap_mm": 3.0,
+    "max_gap_mm": 17.0,
+    "stroke_mm": 14.0,
+    "max_normal_force_per_finger_N": 35.0,
+    "pad_width_mm": 8.0,
+    "pad_depth_mm": 12.0,
+    "finger_thickness_mm": 3.0,
+    "finger_length_mm": 18.0,
+    "body_width_mm": 47.0,
+    "body_height_mm": 50.0,
+    "body_length_mm": 154.0,
+    "approach_distance_mm": 25.0,
+    "opening_clearance_mm": 0.5,
+    "pad_compliance_mm": 0.15,
+    "protection_margin_mm": 0.4
+  },
+  "physics": {
+    "friction_coefficient": 0.4,
+    "normal_force_per_finger_N": 15.0,
+    "mass_mode": "fixed_total_mass",
+    "total_mass_kg": 0.1,
+    "density_kg_m3": 1200.0,
+    "gravity_m_s2": [
+      0.0,
+      0.0,
+      -9.81
+    ],
+    "external_force_N": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "external_torque_about_com_Nm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "load_safety_factor": 2.0,
+    "friction_cone_sides": 12,
+    "mass_mc_samples": 20000,
+    "friction_note": "PLA vs steel, literature 0.24-0.67 (Polymers 2020 MDPI 0.448+-0.011; ball-on-disc 0.30+-0.04; SAE1020 0.24; layer-normal 0.64-0.67). 0.4 = conservative median. Supersedes the unsourced 0.5 in the gpt_v1 copy of this file."
+  },
+  "sampling": {
+    "task": "pinch",
+    "gap_mode": "stratified",
+    "gap_step_mm": 1.0,
+    "gap_strata": 12,
+    "template_prior": "balanced",
+    "prior_mix_uniform": 0.5,
+    "user_unverified_prior": {
+      "plane": 70,
+      "cylinder": 20,
+      "cone": 4,
+      "bspline": 4,
+      "revolution": 1.5,
+      "torus": 1,
+      "sphere": 0.5
+    },
+    "mixed_surface_probability": 0.35,
+    "input_points": 4096,
+    "target_points": 1024,
+    "growth_steps": 10,
+    "growth_extent_mm": 35.0,
+    "random_rigid_transform": true,
+    "view_count": 2,
+    "view_pixels": 96,
+    "check_grid_mm": 0.45,
+    "variant_kinds": [
+      "base",
+      "growth",
+      "small_bump",
+      "contact_bump",
+      "contact_tilt",
+      "approach_block",
+      "overwide"
+    ],
+    "seed_family_weights": {
+      "sharp_box": 2.0,
+      "thin_plate": 2.0,
+      "cylinder_can": 2.0,
+      "handle_ring": 1.5,
+      "concave_cup": 1.5,
+      "multi_part": 1.5
+    },
+    "seed_feature_size_mm": 0.9,
+    "seed_clearance_mm": 0.4
+  },
+  "provenance": {
+    "manual": "User-supplied RGI-14 manual v2.13, PDF pages 5, 6, 33",
+    "verified": "14 mm total stroke; 10-35 N single-side gripping force; drawing Max.17(open)/Min.3(close)",
+    "assumed": "Pad sizes, finger proxy, body placement, compliance, friction, load and all sampling settings are research assumptions, not manufacturer specifications.",
+    "opening_note": "3-17 mm is the shown reference jaw opening. Replace these values after installing custom fingertips.",
+    "force_note": "Controller force percentages are not assumed to be a calibrated linear mapping to newtons.",
+    "label_note": "Labels describe one nominated local grasp and a stated quasi-static contact model, not all possible grasps or real execution success."
+  },
+  "pad_material": {
+    "name": "PLA_printed",
+    "E_Pa": 3500000000.0,
+    "nu": 0.36,
+    "source": "multiple sources agree on 3.5 GPa / nu 0.35-0.36",
+    "note": "Pad is user-fabricated, so pad_width/pad_depth/pad geometry are DESIGN VARIABLES, not manufacturer specs."
+  },
+  "envelope": {
+    "derivation": "E_core from jaw opening + pad footprint; E_protect from finger sweep during approach+closure.",
+    "core_box_mm": {
+      "x_closing": [
+        3.5,
+        16.0
+      ],
+      "y_pad_width": 8.0,
+      "z_pad_depth": 12.0
+    },
+    "protect_box_mm": {
+      "x_half": 11.5,
+      "y_half": 4.0,
+      "z_range": [
+        0.0,
+        43.0
+      ]
+    },
+    "hard_new_constraint": "jaw_min_mm=3.0 -> any local geometry thinner than 3.5mm along the closing axis is UNGRASPABLE by this gripper. This constraint did not bind at 2F-140 scale (jaw_min 1mm) and invalidates thin-slab templates."
+  },
+  "growth": {
+    "feature_weights": {
+      "topology": 4.0,
+      "fin": 1.0,
+      "boss": 1.0,
+      "notch": 1.0,
+      "attachment": 1.0,
+      "ring": 1.0,
+      "cup": 0.5
+    },
+    "unrelated_clearance_mm": 0.1
+  }
+}

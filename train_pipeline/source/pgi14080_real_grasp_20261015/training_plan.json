@@ -1,0 +1,17 @@
+{
+  "epochs": 30,
+  "train_bases": 310,
+  "batch_size": 64,
+  "base_batch_size": 32,
+  "base_lr": 0.00001,
+  "lr": 0.00002,
+  "min_lr": 0.000002,
+  "weight_decay": 0.0001,
+  "workers": 8,
+  "generation_workers": 24,
+  "gpu_allocator_cap_gib": 10,
+  "required_gpu_free_mib": 10566,
+  "batch_authorization": "User requested a larger batch and proportionally adjusted learning rate; measured batch64 full 2048-point/1024-query tensor peak 8.93GB",
+  "data_authorization": "User explicitly selected the full 310 training bases on 2026-10-15; no smaller training subset",
+  "schedule": "Full-pass 30 epochs; cosine lr2e-5 to2e-6; final epoch only; all seven frozen losses and all network heads unchanged"
+}

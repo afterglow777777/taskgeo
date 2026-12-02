@@ -1,0 +1,62 @@
+{
+  "arm": {
+    "backend": "rebot_official",
+    "channel": null,
+    "urdf_path": null,
+    "official_sdk_path": null,
+    "zero_calibrated": false,
+    "joint_mapping_verified": false,
+    "gains_verified": false,
+    "dynamics_verified": false
+  },
+  "tcp": {
+    "measured": false,
+    "value_mm_deg": null
+  },
+  "hand_eye": {
+    "measured": false,
+    "accepted_by_user": false,
+    "T_base_cam_mm": null,
+    "independently_verified_in_base": false
+  },
+  "grasp_to_tool": {
+    "verified": false,
+    "closing_axis_rz_deg": null,
+    "approach_offset_mm": null
+  },
+  "poses": {
+    "home_joints_deg": null,
+    "photo_joints_deg": null,
+    "place_above_joints_deg": null,
+    "place_joints_deg": null
+  },
+  "safety": {
+    "measured": false,
+    "workspace_min_mm": null,
+    "workspace_max_mm": null,
+    "joint_limits_deg": null
+  },
+  "gripper": {
+    "backend": "rebot_rs",
+    "measured": false,
+    "calibration_mm": null,
+    "calibration_rad": null
+  },
+  "planner": {
+    "feasibility_prefilter": true,
+    "top_down": {
+      "enabled": true,
+      "finger_front_clearance_mm": 3.0,
+      "max_object_top_mm": null
+    },
+    "deepen": {
+      "enabled": true,
+      "steps_mm": [
+        30,
+        20,
+        10
+      ],
+      "finger_tip_clearance_mm": 5.0
+    }
+  }
+}

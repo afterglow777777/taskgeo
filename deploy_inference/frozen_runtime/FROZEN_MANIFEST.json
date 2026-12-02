@@ -1,0 +1,158 @@
+{
+  "schema": "taskgeo-code-runtime/v1",
+  "files": {
+    "backend/compact_patch_planner.py": {
+      "sha256": "3db751cc748f880e9ae4618fc35fa3bfd07d8de5cf498b53130f27fdf69afb0c"
+    },
+    "backend/gpu_kernel.py": {
+      "sha256": "fdf18c3cb4cb8c41a1be601875c7aa6c7c622c6066d5b8374a40775667ceeba0"
+    },
+    "backend/panda_collision_check.py": {
+      "sha256": "dad9571ff5cad84d811b0e73724eeafbd2e4d8937fb6ad134aca966ccdd7559e"
+    },
+    "backend/panda_config/franka_panda.json": {
+      "sha256": "76b4b94258779abb8bb170ca78bf94822572b3948ca20594326e1333cc95aa1a"
+    },
+    "backend/panda_contact.py": {
+      "sha256": "3b09929fa7adce573c215afe0359c7fd1940b18073557f04b8091f91d95a6792"
+    },
+    "backend/prob_patch.py": {
+      "sha256": "13be4edd00831d4a5fbfba83160127c5681abaed84fa263a1d6c86188be6d1f8"
+    },
+    "backend/repo/configs/franka_panda.json": {
+      "sha256": "638fdc6482fd2af3e0cd7ad8f8814e695e92e63ea368d564a089b8e3555a7e57"
+    },
+    "backend/repo/configs/graspnet_eval.json": {
+      "sha256": "323deb2c7a6ccdcb3b0418e3cfc01f5344c90eb66414f39f7a072ff7888eef8f"
+    },
+    "backend/repo/configs/graspnet_eval_tip.json": {
+      "sha256": "63cc8f6f0c752131f88428e31b5e34601764a7e1326798ddce3133c9fe03fb48"
+    },
+    "backend/repo/configs/rgi14.json": {
+      "sha256": "9ab2bd2c6a6a8241fd7d47d755011cc92d04b31f0db89b7bd193537accf82440"
+    },
+    "backend/repo/configs/rgi14_e20.json": {
+      "sha256": "391d63362b50ad2e503baa8fad9ae24e6f854152466344cec4c84c8982ba7cf1"
+    },
+    "backend/repo/grasp_metrics.py": {
+      "sha256": "60e65d3131baa66066fd58b69ab194bca3e817b61996fddbc2d58e493422d00c"
+    },
+    "backend/repo/graspnet_bench/__init__.py": {
+      "sha256": "3dc9a9d2c3eec48ccc1a00708c5b8712efb36862f2efebcc7f73b13d414f1eb9"
+    },
+    "backend/repo/graspnet_bench/candidates.py": {
+      "sha256": "7870c53b41f182d8e6e2ab37866003893aaec05842e13f383a58b92e5b52796e"
+    },
+    "backend/repo/graspnet_bench/direct_scorer.py": {
+      "sha256": "9749f181cfa0fa9845e7189a24ec3b90d4b30e34f9f47d8ce57847a9d693345d"
+    },
+    "backend/repo/graspnet_bench/frames.py": {
+      "sha256": "6f3fe4a9472ad9807c4d0c51213a50169701360318b388fe2c4f0f23c8fc94d6"
+    },
+    "backend/repo/graspnet_bench/gripper.py": {
+      "sha256": "e7c2f0e997b596eeda0f471415c8f7e6a87f5a2c1a42c469d4a6781acbc2d713"
+    },
+    "backend/repo/graspnet_bench/hooks.py": {
+      "sha256": "afd662a4fb674d8158e159116ae2998118abf0b21a5fa93798c11751a50e1fb6"
+    },
+    "backend/repo/graspnet_bench/taskgeo_scorer.py": {
+      "sha256": "e086e1bc499a514cc58370524bea8e177a8922c97aa492492fc5ce7cc1f7dfb3"
+    },
+    "backend/repo/graspnet_bench/visibility.py": {
+      "sha256": "855848011bad85572f5dde03dbe0bea7275db6cf99c63c87cdde062cc505ab1f"
+    },
+    "backend/repo/graspnet_criterion.py": {
+      "sha256": "513a01083b1dc933813d97ca23daaadb7e01566fdc7d81b667d6547de114d9e5"
+    },
+    "backend/repo/inverse_pipeline.py": {
+      "sha256": "e67ad172cbab32801f1ccf1b6600052a176f41a2347af1943b31c6c4c710169e"
+    },
+    "backend/repo/models/data.py": {
+      "sha256": "1a26e824fc043fb5abb7e378d9e466d51fdc0696da3439449bb434d645ddca0a"
+    },
+    "backend/repo/models/taskgeo.py": {
+      "sha256": "96b64a52924304bb82917f9e087ece20cf665f641ccd5f827d7b683b8e5867b5"
+    },
+    "backend/repo/models/taskgeo_data.py": {
+      "sha256": "c3e62a9b9f77f5bdb3b04e831d50ace3736cedce7077ec94bbd7f8522bc288ee"
+    },
+    "backend/repo/models/train_select.py": {
+      "sha256": "9a15ce4fa5f106c3b2826818c7b81387b52e1a578a5d3ed871401fd6ff0d0d4f"
+    },
+    "backend/repo/models/train_taskgeo.py": {
+      "sha256": "c9c95c9e2611ff2dc1ff5be001d59d42f67d186ffd00cab2e4980bc0a33d4942"
+    },
+    "backend/repo/nextgen_diversity.py": {
+      "sha256": "f4295fbdfb95bfd6f1db7743cb35b9a09cf0e9abccb829e912b22a6068fca955"
+    },
+    "backend/repo/realcad/__init__.py": {
+      "sha256": "1ce7ca7e50f8b99e5b4ac177a2d7b8807278c5f4ee801eb5244c10aad57adb6c"
+    },
+    "backend/repo/realcad/common.py": {
+      "sha256": "663ed3a01ee3c295b3db01d35932a84bcf203db1dfb080523ca8230ac2e39dfe"
+    },
+    "backend/repo/rgi14_spec.py": {
+      "sha256": "7bf426096952a57d2c01d0746abc2e88cb8600432f86e8b465d6d6c2da4bba89"
+    },
+    "backend/repo/sim_bench/frames.py": {
+      "sha256": "ab5c19e6e32b3a0043aafef3f71d2530c01cbf3149aff51454223732120d5a30"
+    },
+    "backend/repo/solid_growth.py": {
+      "sha256": "807d3cc6d70a653f742e5e899c8d3446225c0ec30e340e0d0f0e589f23175f4e"
+    },
+    "backend/repo/window_pair.py": {
+      "sha256": "d176c0a786b2666b2251a58be55ede9ff683099e77358862f9cef620eff68d3d"
+    },
+    "inference_acceleration_20261005/gpu_candidates.py": {
+      "sha256": "e285dc6eaddd79dc3f7f0c40b6d069165724571968b9f7b641acf8b4204b0fcc"
+    },
+    "inference_acceleration_20261005/gpu_denoise.py": {
+      "sha256": "0caceb9b6a85dfc90f02a13dcec24ab2815e935e5af2448b22fa7ec5fc3d273f"
+    },
+    "inference_acceleration_20261005/gpu_inference.py": {
+      "sha256": "ea6ede83e353344489df8b3033735e2f2709aa3b7cbe360320c9596f57a8d3f6"
+    },
+    "inference_acceleration_20261005/gpu_postprocess.py": {
+      "sha256": "4ca249f29089b1a9302566e67fc5991d1dc3517c6105fd1522674cac9046af99"
+    },
+    "inference_acceleration_20261005/gpu_pregrasp.py": {
+      "sha256": "221d90a1bac2833cb8c02833801c62b7ea7737ea7983eda96e84ecffe53700fd"
+    },
+    "inference_acceleration_20261005/gpu_visibility.py": {
+      "sha256": "cd63ffb8bc0158884c2904a0f705c1dc21a6682df8df11b44ab816b3892916d3"
+    },
+    "inference_acceleration_20261005/gpu_windows.py": {
+      "sha256": "e54e4e695a9c168d51c1e1abe1e25d661d863f3b24926e7c61745bd0f8a9b429"
+    },
+    "inference_acceleration_20261005/raw_scene_evidence.py": {
+      "sha256": "3b37388557fe4ab43fed06b2fb0e44d7b8b5861f419c0dcb02abf50aea38971d"
+    },
+    "physics_snapshot/GIGA/LICENSE": {
+      "sha256": "28e3c02c3ec1433aee10b18fd98343052305477eb8a761af9aee9213d7b73de0"
+    },
+    "physics_snapshot/GIGA/src/vgn/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "physics_snapshot/GIGA/src/vgn/grasp.py": {
+      "sha256": "dfbdade43e87576287003b62673f2eb0ba8dc1a5bb94e3631fe956a2eba1f17b"
+    },
+    "physics_snapshot/GIGA/src/vgn/utils/__init__.py": {
+      "sha256": "4d555845602eab0d414696234cb5d206e2e9dabc05a59ef236cbd9afcec311ac"
+    },
+    "physics_snapshot/GIGA/src/vgn/utils/transform.py": {
+      "sha256": "86dd3d19d06e26f005d3e8b9ec1a67621983ea1b7bb2a3fa9c277530f0f238cd"
+    },
+    "rich_contact.py": {
+      "sha256": "4ad66a0687f0f19920cc99c795c073f86d7aa9d16f7dc5e3255fdeda4a7bd069"
+    },
+    "rich_inference.py": {
+      "sha256": "cc606f23a25392dce28f9c542050172203a1fa5e503a85a2e6ef69aceb400803"
+    },
+    "rich_model.py": {
+      "sha256": "00927ed847200cc8eaa1e33934fc339a68c6b1c4e64c26950b25a8632e610040"
+    },
+    "rich_planner.py": {
+      "sha256": "425432e202229fc5f224d527f3d1665e22c63a20b46af3fce142429d07c62dd0"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "gripper": {
+    "min_gap_mm": 2.0,
+    "max_gap_mm": 80.0,
+    "pad_width_mm": 21.0,
+    "pad_depth_mm": 53.7,
+    "finger_thickness_mm": 26.4,
+    "finger_length_mm": 53.7,
+    "approach_distance_mm": 50.0
+  },
+  "physics": {
+    "friction_coefficient": 0.4,
+    "normal_force_per_finger_N": 20.0
+  }
+}

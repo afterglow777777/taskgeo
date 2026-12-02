@@ -1,0 +1,94 @@
+{
+  "gripper": {
+    "name": "GraspNet-1Billion-evaluator-tip-contact-depth-20mm",
+    "min_gap_mm": 10.0,
+    "max_gap_mm": 100.0,
+    "stroke_mm": 90.0,
+    "max_normal_force_per_finger_N": 35.0,
+    "pad_width_mm": 20.0,
+    "pad_depth_mm": 40.0,
+    "finger_thickness_mm": 10.0,
+    "finger_length_mm": 20.0,
+    "approach_distance_mm": 0.0,
+    "opening_clearance_mm": 1.0,
+    "pad_compliance_mm": 0.15,
+    "protection_margin_mm": 1.0,
+    "collision_geometry": "graspnet_eval_tip",
+    "backbar_depth_mm": 10.0
+  },
+  "physics": {
+    "friction_coefficient": 0.4,
+    "normal_force_per_finger_N": 15.0,
+    "mass_mode": "fixed_total_mass",
+    "total_mass_kg": 0.1,
+    "density_kg_m3": 1200.0,
+    "gravity_m_s2": [
+      0.0,
+      0.0,
+      -9.81
+    ],
+    "external_force_N": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "external_torque_about_com_Nm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "load_safety_factor": 2.0,
+    "friction_cone_sides": 12,
+    "mass_mc_samples": 20000,
+    "friction_note": "PLA vs steel, literature 0.24-0.67 (Polymers 2020 MDPI 0.448+-0.011; ball-on-disc 0.30+-0.04; SAE1020 0.24; layer-normal 0.64-0.67). 0.4 = conservative median. Supersedes the unsourced 0.5 in the gpt_v1 copy of this file."
+  },
+  "sampling": {
+    "task": "pinch",
+    "gap_mode": "stratified",
+    "gap_step_mm": 1.0,
+    "gap_strata": 12,
+    "template_prior": "balanced",
+    "prior_mix_uniform": 0.5,
+    "user_unverified_prior": {
+      "plane": 70,
+      "cylinder": 20,
+      "cone": 4,
+      "bspline": 4,
+      "revolution": 1.5,
+      "torus": 1,
+      "sphere": 0.5
+    },
+    "mixed_surface_probability": 0.35,
+    "input_points": 2048,
+    "target_points": 512,
+    "growth_steps": 16,
+    "growth_extent_mm": 100.0,
+    "random_rigid_transform": true,
+    "view_count": 2,
+    "view_pixels": 96,
+    "check_grid_mm": 1.0,
+    "variant_kinds": [
+      "base",
+      "growth",
+      "small_bump",
+      "contact_bump",
+      "contact_tilt",
+      "approach_block",
+      "overwide"
+    ]
+  },
+  "provenance": {
+    "assumptions": "Minimum generated opening 10 mm, opening clearance, pad compliance, friction, force, mass and sampling are synthetic research assumptions",
+    "official_geometry": "GraspNet-1Billion evaluator graspnetAPI/utils/eval_utils.py collision_detection: fixed height 20 mm, finger thickness 10 mm, depth_base 20 mm, back bar 10 mm, width clip 100 mm",
+    "scope": "Static evaluator collision boxes only. No robot approach path or official AP guarantee.",
+    "fixed_depth": "20 mm (official label depth bin); contact on the fingertip line as in dex-net (centre = translation + depth*approach); fingers span depth_base + depth behind it, then the back bar",
+    "profile_fix_2026_09_26": "graspnet_eval placed the evaluator boxes around the seed contacts, so the dex-net contact line was 40 mm away (official force closure 0% on seeds); graspnet_eval_tip puts the contacts on the tip line"
+  },
+  "pad_material": {
+    "name": "PLA_printed",
+    "E_Pa": 3500000000.0,
+    "nu": 0.36,
+    "source": "multiple sources agree on 3.5 GPa / nu 0.35-0.36",
+    "note": "Pad is user-fabricated, so pad_width/pad_depth/pad geometry are DESIGN VARIABLES, not manufacturer specs."
+  }
+}

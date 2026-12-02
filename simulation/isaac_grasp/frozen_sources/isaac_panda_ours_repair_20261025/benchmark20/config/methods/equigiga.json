@@ -1,0 +1,39 @@
+{
+  "schema": "planner_worker_registration_v1",
+  "method": "equigiga",
+  "status": "ready_to_start",
+  "command": [
+    "{artifact_root}/benchmark_object_sets_20261024/models/equigiga/env/bin/python",
+    "{artifact_root}/multi_dataset_benchmark_20261024/planners/equigiga_worker.py",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}",
+    "--source-root",
+    "{artifact_root}/benchmark_object_sets_20261024/models/equigiga/official_repo",
+    "--pile-checkpoint",
+    "{artifact_root}/benchmark_object_sets_20261024/models/equigiga/full_equigiga_pile_dex.pt",
+    "--packed-checkpoint",
+    "{artifact_root}/benchmark_object_sets_20261024/models/equigiga/full_equigiga_packed_dex.pt",
+    "--out",
+    "{artifact_root}/benchmark_object_sets_20261024/models/equigiga/services/multidataset_v2"
+  ],
+  "env": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "OMP_THREAD_LIMIT": "1",
+    "OMP_NUM_THREADS": "1"
+  },
+  "port": 48105,
+  "startup_timeout_s": 300,
+  "gpu_memory_mib_estimate": 4096,
+  "ready_probe": {
+    "transport": "multiprocessing.connection",
+    "host": "127.0.0.1",
+    "authkey_file": "{authkey_file}",
+    "schema": "panda_grasp_planner_rpc_v2",
+    "cmd": "ping",
+    "method": "equigiga"
+  },
+  "ready_file": null,
+  "evidence": "Real shared RGBD proves default Open3D volume origin zero: 2259 cloud points and 10762 nonzero grid voxels; removed incorrect +.15m offset which yielded an empty grid. Dense grid matches author get_grid bit-exact under OMP_THREAD_LIMIT=1. Original smoke002 zero candidates is superseded; corrected native forward to be recorded by production queue."
+}

@@ -1,0 +1,122 @@
+{
+  "ours": [
+    {
+      "filename": "final.pt",
+      "sha256": "bf32e48eb5de06c3ce663f44b6007e31ec841bf27e7366d318d0e98114ee690c",
+      "bytes": 8755378,
+      "workspace_match": true
+    }
+  ],
+  "neugraspnet": [
+    {
+      "filename": "neugraspnet_pile_efficient.pt",
+      "sha256": "284362866bddd1bd0ff36b118db45d4e52cd3ef0684a9f36163f69f7db54ada2",
+      "bytes": 38714325,
+      "workspace_match": true
+    }
+  ],
+  "equigiga": [
+    {
+      "filename": "full_equigiga_pile_dex.pt",
+      "sha256": "0d1a5c12083508240888aa3af6226715d30e3a96c758e060a79090763fd27686",
+      "bytes": 9075086,
+      "workspace_match": true
+    },
+    {
+      "filename": "full_equigiga_packed_dex.pt",
+      "sha256": "0cc57e288c05ea68dad064b647a41b189acfd660fd8199d47dfbd537a8a4ce8e",
+      "bytes": 9075086,
+      "workspace_match": true
+    }
+  ],
+  "vgn": [
+    {
+      "filename": "vgn_conv.pth",
+      "sha256": "ba3391d0805e9c9b178cd18106866313cee808ff2b654f689663e92a814cec4b",
+      "bytes": 1255822,
+      "workspace_match": true
+    }
+  ],
+  "economicgrasp": [
+    {
+      "filename": "economicgrasp_realsense.tar",
+      "sha256": "33c99bf43d599bd259c53c090badd83771ca34b8bebdb4a27a9a45a80df32223",
+      "bytes": 189277946,
+      "workspace_match": true
+    }
+  ],
+  "icgnet": [
+    {
+      "filename": "config.yaml",
+      "sha256": "435eb5ad80182acd1c143e82b94737df7c7b4ccb86aab9c53ba8c8d8f2a0f315",
+      "bytes": 10381,
+      "workspace_match": true
+    },
+    {
+      "filename": "checkpoint.ckpt",
+      "sha256": "84c7147ace19ff9ad5ee81217dedf22318e1acd743558ccc3c39e8763ae38ffb",
+      "bytes": 39550638,
+      "workspace_match": true
+    }
+  ],
+  "contact_graspnet": [
+    {
+      "filename": "config.yaml",
+      "sha256": "116fcb5247a862a5b33c017e9c16970a0144a26da928f9d29b539d1a3379d1b3",
+      "bytes": 3213,
+      "workspace_match": true
+    },
+    {
+      "filename": "model.ckpt-54054.index",
+      "sha256": "bca416d9e9790db7dd504c7d9cee67105f9def70e053f7e0910909b5db994885",
+      "bytes": 21228,
+      "workspace_match": true
+    },
+    {
+      "filename": "checkpoint",
+      "sha256": "3820ecc226916e416aefd661fc7ee4b69b395146a48b565c33f4d04c7f232d29",
+      "bytes": 282,
+      "workspace_match": true
+    },
+    {
+      "filename": "model.ckpt-54054.data-00000-of-00001",
+      "sha256": "992e15e60e353796542f44acb33f062cbb7d9a313f42a13b420cf4d0c0275de2",
+      "bytes": 27860696,
+      "workspace_match": true
+    },
+    {
+      "filename": "direct_selected_download_manifest.json",
+      "sha256": "bc8545fae87976ae2abd5de1a5db577ff7b227dd2b3c745d699f425a5209dc39",
+      "bytes": 2349,
+      "workspace_match": true
+    }
+  ],
+  "graspnet": [
+    {
+      "filename": "checkpoint-rs.tar",
+      "sha256": "60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868",
+      "bytes": 12468415,
+      "workspace_match": true
+    }
+  ],
+  "graspgen": [
+    {
+      "filename": "graspgen_franka_panda_dis.pth",
+      "sha256": "e47d703c63b54c2d11fbc1effd43898f251b4147250888541e3b16e9c0d19e1c",
+      "bytes": 165853892,
+      "workspace_match": false
+    },
+    {
+      "filename": "graspgen_franka_panda.yml",
+      "sha256": "3b666d28ffb91001ddb6ba24a2e0c11458478a986b808b493cf6fa9a987c2abd",
+      "bytes": 4868,
+      "workspace_match": true
+    },
+    {
+      "filename": "graspgen_franka_panda_gen.pth",
+      "sha256": "0597583b89b322d42ceb4e596967d6ed68d1b56cba4039895909ccd5bdc66eff",
+      "bytes": 907408223,
+      "workspace_match": false
+    }
+  ]
+}

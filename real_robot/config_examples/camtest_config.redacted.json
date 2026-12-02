@@ -1,0 +1,143 @@
+{
+  "crop_mode": "manual",
+  "frame_detect": {
+    "blackhat_px": 41,
+    "blackhat_min": 45,
+    "s_max": 110,
+    "min_frac": 0.25,
+    "min_area_frac": 0.05,
+    "max_area_frac": 0.6,
+    "min_edge_on_tape": 0.8
+  },
+  "crop_erode_px": 6,
+  "capture": {
+    "width": 848,
+    "height": 480,
+    "fps": 30,
+    "warmup_frames": 30,
+    "frames": 10
+  },
+  "depth_range_m": [
+    0.15,
+    1.5
+  ],
+  "flying_filter": {
+    "enabled": true,
+    "median_dev_mm": 8,
+    "edge_range_mm": 20
+  },
+  "table": {
+    "ransac_iters": 300,
+    "inlier_mm": 4,
+    "sample": 4000
+  },
+  "segmentation": {
+    "h_min_mm": 5,
+    "h_max_mm": 300,
+    "min_pixels": 100,
+    "depth_jump_mm": 6,
+    "step_px": 2,
+    "min_core_pixels": 60,
+    "fill_radius_px": 8,
+    "color": {
+      "enabled": true,
+      "delta_e": 25,
+      "min_height_step_mm": 0
+    },
+    "watershed": {
+      "enabled": true,
+      "erode_px": 7,
+      "min_seed_px": 40
+    },
+    "merge": {
+      "enabled": true,
+      "gap_mm": 8,
+      "max_span_mm": 160
+    },
+    "method": "issac_grid",
+    "issac_grid": {
+      "cell_mm": 5,
+      "dilate": 1,
+      "min_height_mm": 6,
+      "max_height_mm": 250,
+      "min_points": 400,
+      "tall_limit_mm": 150
+    },
+    "single": {
+      "cell_mm": 4,
+      "dilate": 3,
+      "min_height_mm": 8,
+      "max_height_mm": 250,
+      "min_points": 80,
+      "tall_limit_mm": 150,
+      "label_min_mm": 3,
+      "colour_edge": {
+        "enabled": true,
+        "band_px": 20,
+        "core_frac": 0.5,
+        "sure_fg_erode_px": 6,
+        "iters": 5,
+        "min_ratio": 0.3,
+        "max_ratio": 1.5
+      },
+      "drop_smear": true
+    }
+  },
+  "planner": {
+    "device": "cuda",
+    "model_batch": 16,
+    "window_half_mm": 105,
+    "roi_z_mm": [
+      -20,
+      250
+    ],
+    "roi_mode": "target_bbox",
+    "roi_pad_mm": 40,
+    "top_down": {
+      "enabled": true,
+      "finger_front_clearance_mm": 3.0,
+      "max_object_top_mm": null
+    },
+    "proposer_fp32": true,
+    "proposer_fp32_near_m": 3e-07
+  },
+  "selection": {
+    "score_band": 0.15,
+    "max_rows": 60,
+    "open_extra_mm": 15,
+    "approach_mm": 70,
+    "approach_step_mm": 5,
+    "hand_min_points": 4,
+    "table_check": "clearance",
+    "table_min_clearance_mm": 0,
+    "table_open_margin_mm": 5,
+    "table_pre_mm": 50,
+    "width_range_mm": [
+      7,
+      75
+    ],
+    "target_only": true,
+    "ik_only": true
+  },
+  "ordering": {
+    "max_gap_mm": 90,
+    "free_mm": 30,
+    "partly_mm": 15,
+    "min_pixels": 300,
+    "min_top_mm": 10,
+    "max_pts": 600
+  },
+  "draw": {
+    "top_k": 8
+  },
+  "fusion": {
+    "method": "tsdf",
+    "voxel_m": 0.001,
+    "sdf_trunc_m": 0.004,
+    "depth_min_m": 0.15,
+    "depth_max_m": 1.2,
+    "python": null,
+    "isaac_src": null
+  },
+  "crop_polygon_px": null
+}

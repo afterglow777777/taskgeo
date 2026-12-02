@@ -1,0 +1,267 @@
+{
+  "schema_version": 3,
+  "args": {
+    "config": "configs/franka_panda.json",
+    "out": "artifacts/gen_lite/panda/data",
+    "num": 192,
+    "variants": 2,
+    "shard": 29,
+    "shards": 48,
+    "steps": 12,
+    "seed": 1,
+    "views": 3,
+    "query_count": 4,
+    "contact_core_v1": true,
+    "continuous_labels": true,
+    "pitch_mm": 0.75,
+    "extent_mm": 100.0,
+    "surface_points": 20000,
+    "input_points": 2048,
+    "target_points": 512,
+    "task": "pinch",
+    "base_start": 1000,
+    "artifact_bases": 0,
+    "gallery": false,
+    "negatives": true,
+    "max_control_tries": 2,
+    "max_intervention_draws": 2,
+    "drop_failed_interventions": true,
+    "allow_rejections": true,
+    "branch_thickness_mm": [
+      4.5,
+      15.0
+    ],
+    "branch_length_mm": [
+      10.0,
+      35.0
+    ],
+    "fin_thickness_mm": [
+      2.5,
+      8.75
+    ],
+    "loop_radius_mm": [
+      10.0,
+      27.5
+    ],
+    "hook_angle_deg": [
+      65.0,
+      290.0
+    ],
+    "lobe_scale": [
+      1.2,
+      3.0
+    ],
+    "mode_weights": [
+      3.0,
+      2.0,
+      2.0,
+      0.5,
+      1.5,
+      2.0
+    ],
+    "direction_bias": [
+      0.0,
+      0.0,
+      -0.2
+    ],
+    "tip_probability": 0.45,
+    "attempts_per_step": 320,
+    "neg_growth": "independent",
+    "negative_controls": true,
+    "alt_search_points": 384,
+    "alt_search_pairs": 96,
+    "step_dist": "uniform",
+    "step_lambda": 1.8,
+    "step_scale_range": [
+      0.4,
+      1.8
+    ],
+    "scale_decay_gamma": 1.0,
+    "normal_align_prob": 0.6,
+    "subtract_prob": 0.15,
+    "early_stop_extent_factor": 0.0,
+    "min_feature_diameter_mm": 3.375,
+    "blend_mm": 1.5,
+    "path_jitter": 0.28,
+    "noise_amp_mm": 0.75,
+    "noise_scale_mm": 6.25
+  },
+  "config": {
+    "gripper": {
+      "name": "DH_PGI14080_flat20x30_TPU2_PETG3_design_v1",
+      "min_gap_mm": 5.0,
+      "max_gap_mm": 70.0,
+      "stroke_mm": 65.0,
+      "max_normal_force_per_finger_N": 140.0,
+      "pad_width_mm": 20.0,
+      "pad_depth_mm": 30.0,
+      "finger_thickness_mm": 15.0,
+      "finger_width_mm": 20.0,
+      "finger_length_mm": 45.0,
+      "body_width_mm": 97.0,
+      "body_height_mm": 86.0,
+      "body_length_mm": 62.0,
+      "approach_distance_mm": 50.0,
+      "opening_clearance_mm": 1.5,
+      "pad_compliance_mm": 0.15,
+      "protection_margin_mm": 0.4,
+      "mechanical_total_stroke_mm": 80.0,
+      "operating_gap_note": "5-70 mm is a conservative training/deployment operating interval, not the manufacturer maximum aperture. stroke_mm=65 is the span of this restricted operating interval required by the original generator schema. The device mechanical_total_stroke_mm remains 80. Diagram 2/82 mm measurement surfaces are not fully identified; inward pad stacks consume 10 mm. Calibrate assembled actual gap before hardware execution.",
+      "finger_proxy_note": "15 mm total x envelope assumes 10 mm metal support plus the approved 5 mm pad stack; planner z [-45,+15] mm is a 60 mm supported straight-finger proxy. finger_length_mm=45 is generator positive-z endpoint, not total length. Replace collision envelope with measured metal fingers if it extends outside this proxy."
+    },
+    "physics": {
+      "_comment_friction": "[judgment, see sim_bench/PROTOCOL.md section 3] Neither VGN/GIGA nor the GraspGen/GraspDataGen pipelines set an explicit global lateralFriction in code (grep for lateralFriction/changeDynamics returns 0 hits in third_party/vgn and third_party/GraspGen); the true per-grasp friction used by NVIDIA's Isaac-Sim shake-test label generator is UNVERIFIED (GraspDataGen's own physics parameters were not inspectable in this session, see docs/graspgen_protocol.md). 0.4 is carried over from this repo's own Criteria default (grasp_metrics.py PLA_PROPS['mu_default'], a conservative literature median for a PLA-class pad vs a rigid object) purely so the analytic criterion has a defined operating point; it is NOT claimed to equal whatever mu the physics simulator used. AUC of the continuous margin (mu-independent ranking) is reported alongside the fixed-mu confusion matrix precisely to avoid over-trusting this number.",
+      "friction_coefficient": 0.4,
+      "normal_force_per_finger_N": 40.0,
+      "mass_mode": "uniform_density",
+      "gravity_m_s2": [
+        0.0,
+        0.0,
+        -9.81
+      ],
+      "friction_cone_sides": 8,
+      "friction_note": "See _comment_friction above and docs/graspgen_protocol.md for the full unverified-items list (GraspDataGen shake-test friction, mass, timestep).",
+      "total_mass_kg": 0.1,
+      "density_kg_m3": 1200.0,
+      "external_force_N": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "external_torque_about_com_Nm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "load_safety_factor": 2.0,
+      "mass_mc_samples": 20000
+    },
+    "sampling": {
+      "task": "pinch",
+      "gap_mode": "stratified",
+      "gap_step_mm": 1.0,
+      "gap_strata": 12,
+      "template_prior": "balanced",
+      "prior_mix_uniform": 0.5,
+      "user_unverified_prior": {
+        "plane": 70,
+        "cylinder": 20,
+        "cone": 4,
+        "bspline": 4,
+        "revolution": 1.5,
+        "torus": 1,
+        "sphere": 0.5
+      },
+      "mixed_surface_probability": 0.35,
+      "input_points": 2048,
+      "target_points": 512,
+      "growth_steps": 16,
+      "growth_extent_mm": 100.0,
+      "random_rigid_transform": true,
+      "view_count": 2,
+      "view_pixels": 96,
+      "check_grid_mm": 1.0,
+      "variant_kinds": [
+        "base",
+        "growth",
+        "small_bump",
+        "contact_bump",
+        "contact_tilt",
+        "approach_block",
+        "overwide"
+      ],
+      "contact_core_v1": true
+    },
+    "graspgen_own_gripper_yaml": {
+      "_comment": "NOT used by our criterion (kept here only for provenance/audit). third_party/GraspGen/config/grippers/franka_panda.yaml defines a SEPARATE, larger proxy gripper (graspsampling.hands.PandaGripper, backed by urdf/franka_description/robots/franka_panda_gripper_spherical_dof_acronym.urdf) used only to PARAMETERIZE GraspGen's own antipodal grasp sampler/control-point loss, not the physical Franka Hand. Its width=0.10537486 m and depth=0.10527314 m are noticeably larger than the real 0.08 m stroke and do not match the measured pad dimensions above -- see docs/graspgen_protocol.md for the empirical check (contact_locations midpoint sits at a fixed 0.1053904 m along the approach axis from the base_link origin in every sampled grasp, matching this yaml's depth to 3 significant figures, which is why this offset is safe to ignore: our pose conversion reads the two measured contact points directly from each grasp record instead of relying on this constant, see benchmarks/criterion_vs_physics.py:graspgen_pose_to_gp).",
+      "width_m": 0.10537486,
+      "depth_m": 0.10527314
+    },
+    "pad_material": {
+      "name": "unknown_real_pad_material_PLA_default_placeholder",
+      "note": "sim_bench/panda_spec.py explicitly flags the real Franka Hand pad material (aluminum bracket + thin rubber overlay) as having no located E/nu literature value in this session; this file inherits the same PLA_PROPS placeholder grasp_metrics.Criteria already defaults to, i.e. no override is set here (criteria_from_config falls back to gm.PLA_PROPS). Unverified -- see docs/graspgen_protocol.md."
+    },
+    "provenance": {
+      "source_files": [
+        "sim_bench/panda_spec.py (read-only reused for the PANDA_CONFIG numbers reproduced above; not edited)",
+        "third_party/GraspGen/assets/franka/franka_panda.urdf",
+        "third_party/GraspGen/assets/franka/meshes/collision/finger.obj",
+        "third_party/GraspGen/config/grippers/franka_panda.yaml",
+        "third_party/vgn (GIGA fork) src/vgn/simulation.py"
+      ],
+      "verified": "max_gap_mm=80 (VGN/GraspGen URDF cross-check), approach_distance_mm=50 (VGN constant), pad/finger dims (measured from the vendored real franka_description collision mesh).",
+      "unverified": "friction_coefficient (see physics._comment_friction), pad Young's modulus/Poisson ratio, single-finger grip force in Newtons, and every physical parameter of NVIDIA's own Isaac-Sim shake-test label generator (GraspDataGen) -- see docs/graspgen_protocol.md 'unverified items' section.",
+      "label_note": "Ground-truth labels consumed by benchmarks/criterion_vs_physics.py are NVIDIA's own object_in_gripper booleans from the nvidia/PhysicalAI-Robotics-GraspGen HF dataset (Isaac-Sim shake-test simulation), not produced by this repo."
+    },
+    "growth": {
+      "branch_thickness_mm": [
+        4.5,
+        15.0
+      ],
+      "branch_length_mm": [
+        10.0,
+        35.0
+      ],
+      "fin_thickness_mm": [
+        2.5,
+        8.75
+      ],
+      "loop_radius_mm": [
+        10.0,
+        27.5
+      ],
+      "hook_angle_deg": [
+        65.0,
+        290.0
+      ],
+      "lobe_scale": [
+        1.2,
+        3.0
+      ],
+      "mode_weights": [
+        3.0,
+        2.0,
+        2.0,
+        0.5,
+        1.5,
+        2.0
+      ],
+      "tip_probability": 0.45,
+      "direction_bias": [
+        0.0,
+        0.0,
+        -0.2
+      ],
+      "attempts_per_step": 320,
+      "path_jitter": 0.28,
+      "noise_amp_mm": 0.75,
+      "noise_scale_mm": 6.25,
+      "scale_decay_gamma": 1.0,
+      "step_scale_range": [
+        0.4,
+        1.8
+      ],
+      "normal_align_prob": 0.6,
+      "subtract_prob": 0.15,
+      "early_stop_extent_factor": 0.0,
+      "min_feature_diameter_mm": 3.375,
+      "blend_mm": 1.5
+    }
+  },
+  "label_contract": {
+    "query_state": "valid_invalid_unknown_for_nominated_action",
+    "alternative_grasp_state": "found_not_found_unknown_from_bounded_search",
+    "global_graspability": "always_unknown_without_complete_search",
+    "contact_model": "pad_support_v1",
+    "pad_support_params": {
+      "contact_tolerance_m": 0.0003,
+      "area_min_m2": 4e-06,
+      "mu": 0.4,
+      "cone_half_angle_deg": 21.80140948635181,
+      "exact_cell_m": 0.0005,
+      "exact_resolution_rule": "cell=max(pad_cell_m, finger_width/20), step=max(0.1 mm, max_open/200)",
+      "point_cell_rule": "max(0.0005, 1.5 x median NN spacing)"
+    },
+    "acceptance": "point_model_placement_check_only"
+  }
+}

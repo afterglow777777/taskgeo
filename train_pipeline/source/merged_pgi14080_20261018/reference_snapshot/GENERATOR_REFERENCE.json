@@ -1,0 +1,19 @@
+{
+  "source_root": "reference_snapshot/generator",
+  "immutable_exact_import_reference": true,
+  "all12_original_hashes_matched": true,
+  "files": {
+    "inverse_pipeline.py": "027a44509ae1c5d6a11531bac66365c7b596e957aea103a2606c66026bded3fe",
+    "solid_growth.py": "0d81d1d488b135521778ac4e37fd6290ee7bc70d97576cfdf80b781d5e55d9b2",
+    "window_pair.py": "d176c0a786b2666b2251a58be55ede9ff683099e77358862f9cef620eff68d3d",
+    "grasp_metrics.py": "60e65d3131baa66066fd58b69ab194bca3e817b61996fddbc2d58e493422d00c",
+    "rgi14_spec.py": "7bf426096952a57d2c01d0746abc2e88cb8600432f86e8b465d6d6c2da4bba89",
+    "contact_core.py": "bb1f4df65f45057dbc163bef1c0148b861a8fb9efd7fe0c4de1e74b4c85e4da9",
+    "nextgen_diversity.py": "f4295fbdfb95bfd6f1db7743cb35b9a09cf0e9abccb829e912b22a6068fca955",
+    "graspnet_bench/__init__.py": "3dc9a9d2c3eec48ccc1a00708c5b8712efb36862f2efebcc7f73b13d414f1eb9",
+    "graspnet_bench/gripper.py": "e7c2f0e997b596eeda0f471415c8f7e6a87f5a2c1a42c469d4a6781acbc2d713",
+    "graspnet_bench/frames.py": "6f3fe4a9472ad9807c4d0c51213a50169701360318b388fe2c4f0f23c8fc94d6",
+    "graspnet_bench/hooks.py": "afd662a4fb674d8158e159116ae2998118abf0b21a5fa93798c11751a50e1fb6",
+    "configs/franka_panda.json": "76b4b94258779abb8bb170ca78bf94822572b3948ca20594326e1333cc95aa1a"
+  }
+}

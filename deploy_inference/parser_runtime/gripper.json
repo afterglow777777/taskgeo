@@ -1,0 +1,26 @@
+{
+  "geometry_status": "reference_fixture_unverified",
+  "fixture_only": true,
+  "finger_z_bounds_m": [-0.018, 0.006],
+  "body_boxes_m": [[[-0.0115, -0.004, -0.021], [0.0115, 0.004, -0.018]]],
+  "gripper": {
+    "name": "RGI-14_reference_rectangular_proxy",
+    "min_gap_mm": 3.0, "max_gap_mm": 17.0, "stroke_mm": 14.0,
+    "pad_width_mm": 8.0, "pad_depth_mm": 12.0,
+    "finger_thickness_mm": 3.0, "finger_length_mm": 18.0,
+    "approach_distance_mm": 25.0,
+    "opening_clearance_mm": 0.5, "normal_force_per_finger_N": 15.0
+  },
+  "physics": {"friction_coefficient": 0.4, "normal_force_per_finger_N": 15.0},
+  "sampling": {"task": "pinch"},
+  "geometry_provenance": "Reference 3-17 mm aperture; assumed rectangular 8x12 mm pads and 3x8x18 mm fingers. No actual fingertip CAD or measured friction certification.",
+  "planner": {
+    "width_margin_m": 0.0005, "min_width_m": 0.0035,
+    "voxel_m": 0.0002, "seed_voxel_m": 0.002,
+    "depths_m": [0.003, 0.006], "n_points": 300,
+    "n_angles": 6, "max_candidates": 256, "budget": 64,
+    "evidence_voxel_m": 0.000425,
+    "pregrasp_veto_depth_m": 0.000425, "pregrasp_veto_points": 3
+  },
+  "margin_scales": [0.4, 1.0, 0.000425, 1.0, 0.002125]
+}

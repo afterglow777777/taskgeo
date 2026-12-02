@@ -1,0 +1,40 @@
+{
+  "schema": "planner_worker_registration_v1",
+  "method": "graspgen",
+  "status": "ready_to_start",
+  "command": [
+    "{artifact_root}/evaluation_takeover_20261023/envs/graspgen001/bin/python",
+    "{artifact_root}/multi_dataset_benchmark_20261024/planners/native_worker.py",
+    "--method",
+    "graspgen",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}",
+    "--legacy-adapter",
+    "{artifact_root}/evaluation_takeover_20261023/baseline_adapter/server.py",
+    "--source-root",
+    "{artifact_root}/evaluation_takeover_20261023/build_sources/graspgen001",
+    "--checkpoint",
+    "{artifact_root}/evaluation_takeover_20261023/graspgen_weight_resume001/graspgen_franka_panda.yml",
+    "--out",
+    "{artifact_root}/evaluation_takeover_20261023/baseline_adapter/services/multidataset_graspgen_v2"
+  ],
+  "env": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "{artifact_root}/evaluation_takeover_20261023/build_sources/graspgen001/pointnet2_ops"
+  },
+  "port": 48102,
+  "startup_timeout_s": 240,
+  "gpu_memory_mib_estimate": 4096,
+  "ready_probe": {
+    "transport": "multiprocessing.connection",
+    "host": "127.0.0.1",
+    "authkey_file": "{authkey_file}",
+    "schema": "panda_grasp_planner_rpc_v2",
+    "cmd": "ping",
+    "method": "graspgen"
+  },
+  "ready_file": null,
+  "evidence": "Existing GraspGen strict checkpoint-load and fixed bank native smoke returned 40 candidates; v2 adapter has CPU frame/contract tests only."
+}

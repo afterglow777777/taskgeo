@@ -1,0 +1,39 @@
+{
+  "schema": "planner_worker_registration_v1",
+  "method": "graspnet",
+  "status": "ready_to_start",
+  "command": [
+    "{artifact_root}/evaluation_takeover_20261023/envs/graspnet001/bin/python",
+    "{artifact_root}/multi_dataset_benchmark_20261024/planners/native_worker.py",
+    "--method",
+    "graspnet",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}",
+    "--legacy-adapter",
+    "{artifact_root}/evaluation_takeover_20261023/baseline_adapter/server.py",
+    "--source-root",
+    "{artifact_root}/evaluation_takeover_20261023/build_sources/graspnet001",
+    "--checkpoint",
+    "{artifact_root}/evaluation_takeover_20261023/graspnet_weight_recovery_hf001/checkpoint-rs.tar",
+    "--out",
+    "{artifact_root}/evaluation_takeover_20261023/baseline_adapter/services/multidataset_graspnet_v2"
+  ],
+  "env": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "port": 48103,
+  "startup_timeout_s": 240,
+  "gpu_memory_mib_estimate": 3072,
+  "ready_probe": {
+    "transport": "multiprocessing.connection",
+    "host": "127.0.0.1",
+    "authkey_file": "{authkey_file}",
+    "schema": "panda_grasp_planner_rpc_v2",
+    "cmd": "ping",
+    "method": "graspnet"
+  },
+  "ready_file": null,
+  "evidence": "Existing GraspNet strict checkpoint-load and native forward receipts exist for the previous v1 service; v2 adapter has CPU frame/contract tests only."
+}

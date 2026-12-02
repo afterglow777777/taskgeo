@@ -1,0 +1,39 @@
+{
+  "schema": "planner_worker_registration_v1",
+  "method": "vgn",
+  "status": "ready_to_start",
+  "command": [
+    "{artifact_root}/evaluation_takeover_20261023/envs/vgn001/bin/python",
+    "{artifact_root}/multi_dataset_benchmark_20261024/planners/native_worker.py",
+    "--method",
+    "vgn",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}",
+    "--legacy-adapter",
+    "{artifact_root}/evaluation_takeover_20261023/baseline_adapter/server.py",
+    "--source-root",
+    "{artifact_root}/evaluation_takeover_20261023/build_sources/vgn/GIGA/src",
+    "--checkpoint",
+    "{artifact_root}/evaluation_takeover_20261023/recovered_vgn_checkpoint001/vgn_conv.pth",
+    "--out",
+    "{artifact_root}/evaluation_takeover_20261023/baseline_adapter/services/multidataset_vgn_v2"
+  ],
+  "env": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "port": 48101,
+  "startup_timeout_s": 180,
+  "gpu_memory_mib_estimate": 2048,
+  "ready_probe": {
+    "transport": "multiprocessing.connection",
+    "host": "127.0.0.1",
+    "authkey_file": "{authkey_file}",
+    "schema": "panda_grasp_planner_rpc_v2",
+    "cmd": "ping",
+    "method": "vgn"
+  },
+  "ready_file": null,
+  "evidence": "Existing strict-load and fixed-input VGN native acceptance is recorded in evaluation_takeover_20261023/vgn_native_acceptance; v2 adapter has CPU frame/contract tests only."
+}

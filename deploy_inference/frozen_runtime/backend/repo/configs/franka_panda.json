@@ -1,0 +1,56 @@
+{
+  "gripper": {
+    "name": "Franka_Panda_hand_GraspGen_benchmark",
+    "_comment_min_gap_mm": "[judgment] Real URDF has no mechanical lower stop (finger joints run to 0); 2mm keeps a degenerate zero-width grasp out, same role as rgi14's min_gap. Not a manufacturer spec.",
+    "min_gap_mm": 2.0,
+    "_comment_max_gap_mm": "[VGN, verified] third_party/vgn (GIGA fork) src/vgn/simulation.py:273 max_opening_width=0.08 m; independently cross-checked against third_party/GraspGen/assets/franka/franka_panda.urdf:225 <limit lower=0.0 upper=0.04 .../> per finger (0.04 x 2 = 0.08). See sim_bench/PROTOCOL.md section 1.",
+    "max_gap_mm": 80.0,
+    "stroke_mm": 78.0,
+    "_comment_force": "[judgment] Franka Hand nominal grip force is documented by Franka as up to ~70N total (both fingers) at the default config; not independently verified in this session, kept at the grasp_metrics default order of magnitude used elsewhere in this repo (sim_bench/panda_spec.py:69,101). Does not affect the pad-support geometric criterion (mu/area/normal), only present for schema parity with rgi14.json.",
+    "max_normal_force_per_finger_N": 35.0,
+    "_comment_pads": "[measured] Bounding box measured in this session from third_party/GraspGen/assets/franka/meshes/collision/finger.obj (the standard franka_description finger collision mesh, vendored verbatim inside the GraspGen repo -- NOT the ACRONYM spherical-dof proxy gripper used for grasp *sampling*, see 'graspgen_own_gripper_yaml' below). Local-frame extents: x in [-0.01048, 0.01050] m (pad width / our y), y in [0.00013, 0.02640] m (closing-axis thickness / our x), z in [0.00013, 0.05385] m (finger length / our z, approach). Reproduced verbatim from sim_bench/panda_spec.py:70-77 (that file is read-only reused, not edited, per HARD RULES).",
+    "pad_width_mm": 21.0,
+    "pad_depth_mm": 53.7,
+    "finger_thickness_mm": 26.4,
+    "finger_length_mm": 53.7,
+    "body_width_mm": 63.3,
+    "body_height_mm": 91.9,
+    "body_length_mm": 204.4,
+    "_comment_approach": "[VGN, verified] third_party/vgn simulation.py:190 T_grasp_pregrasp = [0,0,-0.05] -- the one constant that transfers unchanged (it is already defined as an offset along the approach axis, not a length that needs rescaling).",
+    "approach_distance_mm": 50.0,
+    "_comment_clearance": "[judgment] Same reasoning as sim_bench/panda_spec.py:85-88: not scaled linearly with the gripper, it is an absolute allowance for point-cloud noise (~4% of the 80mm stroke here vs ~12% of rgi14's 14mm stroke).",
+    "opening_clearance_mm": 3.0,
+    "pad_compliance_mm": 0.15,
+    "protection_margin_mm": 0.4
+  },
+  "physics": {
+    "_comment_friction": "[judgment, see sim_bench/PROTOCOL.md section 3] Neither VGN/GIGA nor the GraspGen/GraspDataGen pipelines set an explicit global lateralFriction in code (grep for lateralFriction/changeDynamics returns 0 hits in third_party/vgn and third_party/GraspGen); the true per-grasp friction used by NVIDIA's Isaac-Sim shake-test label generator is UNVERIFIED (GraspDataGen's own physics parameters were not inspectable in this session, see docs/graspgen_protocol.md). 0.4 is carried over from this repo's own Criteria default (grasp_metrics.py PLA_PROPS['mu_default'], a conservative literature median for a PLA-class pad vs a rigid object) purely so the analytic criterion has a defined operating point; it is NOT claimed to equal whatever mu the physics simulator used. AUC of the continuous margin (mu-independent ranking) is reported alongside the fixed-mu confusion matrix precisely to avoid over-trusting this number.",
+    "friction_coefficient": 0.4,
+    "normal_force_per_finger_N": 20.0,
+    "mass_mode": "unspecified_by_object_urdf",
+    "gravity_m_s2": [0.0, 0.0, -9.81],
+    "friction_cone_sides": 8,
+    "friction_note": "See _comment_friction above and docs/graspgen_protocol.md for the full unverified-items list (GraspDataGen shake-test friction, mass, timestep)."
+  },
+  "graspgen_own_gripper_yaml": {
+    "_comment": "NOT used by our criterion (kept here only for provenance/audit). third_party/GraspGen/config/grippers/franka_panda.yaml defines a SEPARATE, larger proxy gripper (graspsampling.hands.PandaGripper, backed by urdf/franka_description/robots/franka_panda_gripper_spherical_dof_acronym.urdf) used only to PARAMETERIZE GraspGen's own antipodal grasp sampler/control-point loss, not the physical Franka Hand. Its width=0.10537486 m and depth=0.10527314 m are noticeably larger than the real 0.08 m stroke and do not match the measured pad dimensions above -- see docs/graspgen_protocol.md for the empirical check (contact_locations midpoint sits at a fixed 0.1053904 m along the approach axis from the base_link origin in every sampled grasp, matching this yaml's depth to 3 significant figures, which is why this offset is safe to ignore: our pose conversion reads the two measured contact points directly from each grasp record instead of relying on this constant, see benchmarks/criterion_vs_physics.py:graspgen_pose_to_gp).",
+    "width_m": 0.10537486,
+    "depth_m": 0.10527314
+  },
+  "pad_material": {
+    "name": "unknown_real_pad_material_PLA_default_placeholder",
+    "note": "sim_bench/panda_spec.py explicitly flags the real Franka Hand pad material (aluminum bracket + thin rubber overlay) as having no located E/nu literature value in this session; this file inherits the same PLA_PROPS placeholder grasp_metrics.Criteria already defaults to, i.e. no override is set here (criteria_from_config falls back to gm.PLA_PROPS). Unverified -- see docs/graspgen_protocol.md."
+  },
+  "provenance": {
+    "source_files": [
+      "sim_bench/panda_spec.py (read-only reused for the PANDA_CONFIG numbers reproduced above; not edited)",
+      "third_party/GraspGen/assets/franka/franka_panda.urdf",
+      "third_party/GraspGen/assets/franka/meshes/collision/finger.obj",
+      "third_party/GraspGen/config/grippers/franka_panda.yaml",
+      "third_party/vgn (GIGA fork) src/vgn/simulation.py"
+    ],
+    "verified": "max_gap_mm=80 (VGN/GraspGen URDF cross-check), approach_distance_mm=50 (VGN constant), pad/finger dims (measured from the vendored real franka_description collision mesh).",
+    "unverified": "friction_coefficient (see physics._comment_friction), pad Young's modulus/Poisson ratio, single-finger grip force in Newtons, and every physical parameter of NVIDIA's own Isaac-Sim shake-test label generator (GraspDataGen) -- see docs/graspgen_protocol.md 'unverified items' section.",
+    "label_note": "Ground-truth labels consumed by benchmarks/criterion_vs_physics.py are NVIDIA's own object_in_gripper booleans from the nvidia/PhysicalAI-Robotics-GraspGen HF dataset (Isaac-Sim shake-test simulation), not produced by this repo."
+  }
+}

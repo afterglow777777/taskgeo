@@ -1,0 +1,79 @@
+{
+  "schema": "paradigm_aligned_source_lock_v1",
+  "status": "S1_CANDIDATE_27_FROZEN_SOURCES_S0_VERIFIED_FORMAL_GATE_PENDING_DEPLOYMENT",
+  "sources": {
+    "gen_lite/panda/repo/inverse_pipeline.py": "027a44509ae1c5d6a11531bac66365c7b596e957aea103a2606c66026bded3fe",
+    "gen_lite/panda/repo/solid_growth.py": "0d81d1d488b135521778ac4e37fd6290ee7bc70d97576cfdf80b781d5e55d9b2",
+    "gen_lite/panda/repo/window_pair.py": "d176c0a786b2666b2251a58be55ede9ff683099e77358862f9cef620eff68d3d",
+    "gen_lite/panda/repo/grasp_metrics.py": "60e65d3131baa66066fd58b69ab194bca3e817b61996fddbc2d58e493422d00c",
+    "gen_lite/panda/repo/rgi14_spec.py": "7bf426096952a57d2c01d0746abc2e88cb8600432f86e8b465d6d6c2da4bba89",
+    "gen_lite/panda/repo/contact_core.py": "bb1f4df65f45057dbc163bef1c0148b861a8fb9efd7fe0c4de1e74b4c85e4da9",
+    "gen_lite/panda/repo/nextgen_diversity.py": "f4295fbdfb95bfd6f1db7743cb35b9a09cf0e9abccb829e912b22a6068fca955",
+    "gen_lite/panda/repo/graspnet_bench/__init__.py": "3dc9a9d2c3eec48ccc1a00708c5b8712efb36862f2efebcc7f73b13d414f1eb9",
+    "gen_lite/panda/repo/graspnet_bench/gripper.py": "e7c2f0e997b596eeda0f471415c8f7e6a87f5a2c1a42c469d4a6781acbc2d713",
+    "gen_lite/panda/repo/graspnet_bench/frames.py": "6f3fe4a9472ad9807c4d0c51213a50169701360318b388fe2c4f0f23c8fc94d6",
+    "gen_lite/panda/repo/graspnet_bench/hooks.py": "afd662a4fb674d8158e159116ae2998118abf0b21a5fa93798c11751a50e1fb6",
+    "gen_lite/panda/repo/configs/franka_panda.json": "76b4b94258779abb8bb170ca78bf94822572b3948ca20594326e1333cc95aa1a",
+    "taskgeo_rich_contact_full_20261004_01a101bd/rich_model.py": "00927ed847200cc8eaa1e33934fc339a68c6b1c4e64c26950b25a8632e610040",
+    "taskgeo_rich_contact_full_20261004_01a101bd/rich_dataset.py": "e55d1981029c480b782362509687f8f46a6098110d48e43109d44091519a88bb",
+    "taskgeo_rich_contact_full_20261004_01a101bd/rich_labels.py": "0b78ccb72a48d2e715f06c1cb600200c7014baa8f28691d60a229563f1bf7041",
+    "taskgeo_rich_contact_full_20261004_01a101bd/rich_losses.py": "aae88f71ebf37320b4b2a480fa528ec4c3863f7c3bdd1eff847786087b017fe1",
+    "taskgeo_rich_contact_full_20261004_01a101bd/train_taskgeo_rich.py": "b797c9f4978cffac8e06e5bd2e9ec1946b0380ef3dacb932b1b95b65a3d9e209",
+    "taskgeo_rich_contact_full_20261004_01a101bd/prepare_validation.py": "d5821e239b919522fe87f3004fee39f4fb0240d6e376eaab5a1ba47f8565e6a8",
+    "taskgeo_rich_contact_full_20261004_01a101bd/train_plan.json": "7f1885f5df4907ac3d14f3c98d5dc6a0e604e08816a878b9c243f47cae885b1f",
+    "taskgeo_rich_contact_full_20261004_01a101bd/backend/repo/models/taskgeo.py": "96b64a52924304bb82917f9e087ece20cf665f641ccd5f827d7b683b8e5867b5",
+    "taskgeo_rich_contact_full_20261004_01a101bd/backend/repo/models/taskgeo_data.py": "c3e62a9b9f77f5bdb3b04e831d50ace3736cedce7077ec94bbd7f8522bc288ee",
+    "taskgeo_rich_contact_full_20261004_01a101bd/backend/repo/models/train_taskgeo.py": "a1eb27e75fb6ba947c9012d24e83271678eb5225f69369954c80a5bdc0213946",
+    "taskgeo_rich_contact_full_20261004_01a101bd/backend/repo/models/train_select.py": "9a15ce4fa5f106c3b2826818c7b81387b52e1a578a5d3ed871401fd6ff0d0d4f",
+    "taskgeo_rich_contact_full_20261004_01a101bd/source_freeze_manifest.json": "e5d23c72edd2df9e9a5a19acb4d485c56e75234f2ce865eb3f793a53588fac1e",
+    "taskgeo_rich_contact_full_20261004_01a101bd/rich_inference.py": "cc606f23a25392dce28f9c542050172203a1fa5e503a85a2e6ef69aceb400803",
+    "taskgeo_rich_contact_full_20261004_01a101bd/backend/repo/models/data.py": "1a26e824fc043fb5abb7e378d9e466d51fdc0696da3439449bb434d645ddca0a",
+    "merged_pgi14080_20261018/SOURCE_GENERATOR_CONFIG.json": "a65ecfce0aaa9ea3b9235012be79e49e20a7777643e8ef979eae040afc14808b"
+  },
+  "reference_artifacts": {
+    "artifacts/taskgeo_rich_contact_full_20261004_01a101bd/validation/source_manifest.json": "9c686e6afa8348143a9afb05411bdbb833f28308659d9d34d9dad4f36902e538",
+    "artifacts/taskgeo_rich_contact_full_20261004_01a101bd/validation/index.json": "dc0848fbbaf771d51c412332a5891bbe7686803741ad6dff625d406e1914f2b3",
+    "artifacts/taskgeo_rich_contact_full_20261004_01a101bd/validation/preflight.json": "e13e4d9add94b20315e18e5c06b36b1b95c4a8ff62f4157fcaa4fe074b7361b2",
+    "artifacts/retrain_panda310_20260930/data/frozen_indexes/panda__pairs_shard000.json": "77ff53e6c71ddf049840cfec26320911bd17a53aa6f2797b5866dccc7be37d5b",
+    "artifacts/gen_lite/panda/data/pairs/base_01000_v0_K10_view0.npz": "1518a997026e2c97d1e126990250bd2755ce2fc4becfaefe5f52fd89249a72b0",
+    "artifacts/gen_lite/panda/data/pairs/base_01000_v0_K10_view1.npz": "ac6727911704288e4b7af9176623dce037159f2221f6e6302c12ee29a4332f2e"
+  },
+  "stage_recipe_semantics": {
+    "geometry_e60": "Original cold 30 plus weights-only continuation 30; original hyperparameters, complete traversal per new task; then rich 24.",
+    "rich24": "Load newly trained tip E60, not old grasp E60.",
+    "old_grasp_reference_unchanged": true
+  },
+  "production_roots": {
+    "generator": "artifacts/gen_lite/panda/repo",
+    "frozen_rich": "artifacts/taskgeo_rich_contact_full_20261004_01a101bd"
+  },
+  "unresolved_factual_alignment_notes": [
+    "Frozen training uses 310 train; independent engineering validation actually contains 31 bases, requested 32. Preserve actual IDs, select first four from each corpus for pilot.",
+    "source_generator_config args record steps12/views3; config sampling says16/2. New fingertip uses explicit specification16; original grasp regeneration must preserve historical effective parameters. Do not claim original effective growth count was16."
+  ],
+  "frozen_e60_reference_sha256": "ca8c627e1d838123bcbbe688385363b90d408cb3244062a6d7322a7b60641bab",
+  "frozen_training": {
+    "status": "frozen",
+    "n_bases": 310,
+    "n_pairs": 182739,
+    "split": {
+      "train": {
+        "bases": 310,
+        "pairs": 182739
+      },
+      "val": {
+        "bases": 0,
+        "pairs": 0
+      },
+      "test": {
+        "bases": 0,
+        "pairs": 0
+      }
+    },
+    "configuration_sha256": "c5a84b0bcac14eddd93b34eb7e3cc5d58b356b4ced7646b3a2295f2ca20068ec",
+    "source_repo": "artifacts/taskgeo_method_review_20260929_204748/02_taskgeo_training/repo",
+    "reader_sha256": "c3e62a9b9f77f5bdb3b04e831d50ace3736cedce7077ec94bbd7f8522bc288ee",
+    "protocol_revision_reason": "User requested all 310 bases for training; external physical evaluation only"
+  },
+  "S2_mu_interpretation": "Exact analytic pole mu; actual patch m_mu from frozen continuous_margins retained, not forced to mu"
+}

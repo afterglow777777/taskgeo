@@ -1,0 +1,81 @@
+{
+  "experiment": "isaac_panda_original_rules_20scenes_v1",
+  "created": 1792940740.85603,
+  "methods": [
+    "ours",
+    "neugraspnet",
+    "equigiga",
+    "vgn",
+    "economicgrasp",
+    "icgnet",
+    "contact_graspnet",
+    "graspnet",
+    "graspgen"
+  ],
+  "datasets": [
+    "giga",
+    "egad",
+    "gso",
+    "graspnet"
+  ],
+  "layouts": [
+    "packed",
+    "pile"
+  ],
+  "scenes_per_cell": 20,
+  "unique_scenes": 160,
+  "scene_evaluations": 1440,
+  "initial_objects": 5,
+  "camera_angle_from_normal_deg": 30,
+  "camera_elevation_above_table_deg": 60,
+  "camera_policy": "Retain existing free_hand_world CAM_EYE and CAM_TARGET; verify optical axis angle numerically.",
+  "physics_hz": 400,
+  "control_hz": 20,
+  "observation_settle_s": 1,
+  "rules": {
+    "approach_net_contact_force_limit_N": 20,
+    "minimum_hand_table_clearance_m": 0.002,
+    "non_target_contact_rejected": true,
+    "held_rise_m": 0.05,
+    "held_TCP_distance_m": 0.1,
+    "bilateral_window_s": 1.0,
+    "bilateral_required_s": 0.8,
+    "carry_out_of_workspace_required": true
+  },
+  "actuation": {
+    "max_force_per_finger_N": 35,
+    "stiffness": 2000,
+    "damping": 100
+  },
+  "native_top_k": 60,
+  "model_seed": 20261025,
+  "failure_stop": 3,
+  "success_resets_failure_streak": true,
+  "no_candidate_consumes_decision": true,
+  "no_candidate_counts_as_physical_grasp": false,
+  "model_or_infrastructure_errors_invalidate": true,
+  "max_decisions": 15,
+  "no_training": true,
+  "candidate_pose_adjustment": false,
+  "selection": "native order then first common-gate survivor",
+  "input": "same single RGB-D frame; each method retains native preprocessing and trained checkpoint",
+  "first_observation": "byte-identical cache, fresh-world after-capture pose verified for every method",
+  "source_lock_sha256": "c641d8da015efdf05cccfbeb3a0696790c5df4dfeeefe4eebce5143ba0947be9",
+  "scene_manifest_sha256": "ec575c788731d88d22700e7b070206d53fffd791b685f772b9597f20378de31a",
+  "adapter_stage": "18 committed episodes: EGAD first selected packed and pile scene for all 9 methods; structural acceptance only, never gated by success rate",
+  "metrics": {
+    "FGSR": "first decision success / valid scenes; absent/gate-rejected proposal counts as unsuccessful",
+    "GSR": "successful physical attempts / physical attempts, with separate planning-decision counts",
+    "DR": "objects cleared / (5 * valid scenes)",
+    "complete_scene": "fully cleared scenes / valid scenes"
+  },
+  "model_lock_sha256": "ed4b32716e43e2a0096a672813243277da7a79b1f2d786f173fa693afdfa3fbc",
+  "finalized": 1792942354.7758482,
+  "scene_lock_count": 160,
+  "verified_original_artifact_hashes": {
+    "plan": "d2289c2c7fc5555a0da2c8b6155de26747bc81e84f74dc535d4a47ae0ea78e50",
+    "source_lock": "c641d8da015efdf05cccfbeb3a0696790c5df4dfeeefe4eebce5143ba0947be9",
+    "scene_manifest": "ec575c788731d88d22700e7b070206d53fffd791b685f772b9597f20378de31a",
+    "model_lock": "ed4b32716e43e2a0096a672813243277da7a79b1f2d786f173fa693afdfa3fbc"
+  }
+}

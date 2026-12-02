@@ -1,0 +1,39 @@
+{
+  "schema": "planner_worker_registration_v1",
+  "method": "icgnet",
+  "status": "ready_to_start",
+  "command": [
+    "{artifact_root}/benchmark_object_sets_20261024/models/icgnet/env/bin/python",
+    "{artifact_root}/multi_dataset_benchmark_20261024/planners/icgnet_worker.py",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}",
+    "--source-root",
+    "{artifact_root}/benchmark_object_sets_20261024/models/icgnet/source",
+    "--config",
+    "{artifact_root}/benchmark_object_sets_20261024/models/icgnet/model/config.yaml",
+    "--checkpoint",
+    "{artifact_root}/benchmark_object_sets_20261024/models/icgnet/model/checkpoint.ckpt",
+    "--out",
+    "{artifact_root}/benchmark_object_sets_20261024/models/icgnet/services/multidataset_v2"
+  ],
+  "env": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "OMP_NUM_THREADS": "1",
+    "CUBLAS_WORKSPACE_CONFIG": ":4096:8"
+  },
+  "port": 48107,
+  "startup_timeout_s": 600,
+  "gpu_memory_mib_estimate": 3072,
+  "ready_probe": {
+    "transport": "multiprocessing.connection",
+    "host": "127.0.0.1",
+    "authkey_file": "{authkey_file}",
+    "schema": "panda_grasp_planner_rpc_v2",
+    "cmd": "ping",
+    "method": "icgnet"
+  },
+  "ready_file": null,
+  "evidence": "Strict load+forward receipt: {artifact_root}/benchmark_object_sets_20261024/models/icgnet/smokes/strict_alias_native_smoke005/receipt.json (receipt SHA256 3d1f78307a3fbb7001f8a9f232a8cb2c3e4ccadd75f35daa6b69ee94e8578f07); input is the pinned shared EGAD packed scene 000. Checkpoint SHA256 84c7147ace19ff9ad5ee81217dedf22318e1acd743558ccc3c39e8763ae38ffb. The 9 unique trained interpolation_fn.pointnet tensors expand to 18 shared-module aliases, then 675 inference tensors load strict=True; criterion.empty_weight is the only ignored training-only key. One native forward returned 1,617 candidates; exact float32 nominal full-open widths map to the measured Panda aperture, with no width truncation. Source Rotation.from_matrix projection applied; max raw rotation residual 1.14378, all outputs pass the shared contract. Native pipeline 3.01 s, CUDA peak 518,123,008 allocated / 899,678,208 reserved bytes; nvidia-smi sampled this process at 1,562 MiB. GPU estimate 3,072 MiB includes headroom. First authenticated production RPC request remains for controller dispatch."
+}

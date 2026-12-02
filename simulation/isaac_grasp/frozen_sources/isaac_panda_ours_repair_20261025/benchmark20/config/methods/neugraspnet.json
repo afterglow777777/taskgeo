@@ -1,0 +1,23 @@
+{
+  "method": "neugraspnet",
+  "startup_timeout_s": 300,
+  "command": [
+    "{artifact_root}/evaluation_takeover_20261023/envs/neu001/bin/python",
+    "{artifact_root}/isaac_panda_ours_repair_20261025/benchmark20/code/neu_worker.py",
+    "--method",
+    "neugraspnet",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}",
+    "--legacy-adapter",
+    "{artifact_root}/evaluation_takeover_20261023/baseline_adapter/server.py",
+    "--source-root",
+    "{artifact_root}/evaluation_takeover_20261023/build_sources/neu/protocol",
+    "--checkpoint",
+    "{artifact_root}/evaluation_takeover_20261023/public_weight_neu_checkpoint_003/neugraspnet_pile_efficient.pt",
+    "--out",
+    "{artifact_root}/evaluation_takeover_20261023/baseline_adapter/services/isaac20_20261025/neugraspnet"
+  ],
+  "env": {}
+}

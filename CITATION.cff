@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "Cite this software and the accompanying TaskGeo manuscript when using the code or released data."
+title: "TaskGeo"
+type: software
+authors:
+  - family-names: Chen
+    given-names: Xingyu
+  - family-names: Mu
+    given-names: Senyuan
+  - family-names: Ling
+    given-names: Zhengrong
+  - family-names: Shen
+    given-names: Yajing
+preferred-citation:
+  type: unpublished
+  title: "Task-guided attention for generalized robotic manipulation"
+  authors:
+    - family-names: Chen
+      given-names: Xingyu
+    - family-names: Mu
+      given-names: Senyuan
+    - family-names: Ling
+      given-names: Zhengrong
+    - family-names: Shen
+      given-names: Yajing

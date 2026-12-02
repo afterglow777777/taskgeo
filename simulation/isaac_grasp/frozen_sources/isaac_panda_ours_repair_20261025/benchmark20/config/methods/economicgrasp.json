@@ -1,0 +1,31 @@
+{
+  "schema": "planner_worker_registration_v1",
+  "method": "economicgrasp",
+  "status": "ready_to_start",
+  "command": [
+    "{artifact_root}/benchmark_object_sets_20261024/models/economicgrasp/env/bin/python",
+    "{artifact_root}/multi_dataset_benchmark_20261024/planners/economic_worker.py",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}",
+    "--out",
+    "{artifact_root}/benchmark_object_sets_20261024/models/economicgrasp/services/multidataset_v2"
+  ],
+  "env": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "port": 48106,
+  "startup_timeout_s": 300,
+  "gpu_memory_mib_estimate": 3072,
+  "ready_probe": {
+    "transport": "multiprocessing.connection",
+    "host": "127.0.0.1",
+    "authkey_file": "{authkey_file}",
+    "schema": "panda_grasp_planner_rpc_v2",
+    "cmd": "ping",
+    "method": "economicgrasp"
+  },
+  "ready_file": null,
+  "evidence": "Official RealSense checkpoint SHA-gated; CUDA PointNet2, KNN, MinkowskiEngine and one saved-observation native forward through authenticated RPC v2 passed. No physical episode outcome is claimed by these checks."
+}

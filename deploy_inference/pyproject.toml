@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "taskgeo_backend"
+version = "0.2.0"
+description = "Fast, output-equivalent TaskGeo grasp back end (frozen R planner / pgi_parser RGI planner)"
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.21,<2", "scipy>=1.9", "scikit-image>=0.19"]   # torch: install the CUDA build matching your driver
+
+[tool.setuptools]
+packages = ["taskgeo_backend"]
+# frozen_runtime/ and parser_runtime/ are located relative to the source tree:
+# install with `pip install -e .` (editable) so they stay next to the package,
+# or set TASKGEO_FROZEN_ROOT explicitly.

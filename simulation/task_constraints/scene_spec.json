@@ -1,0 +1,419 @@
+{
+  "schema": "taskgeo_lever_showcase_v1",
+  "status": "fixed_design_before_inference",
+  "scope": "lever on a fixed revolute pivot, turning-torque task; prediction-only preflight this round",
+  "asset": {
+    "usd": "assets/V3_blade_lever_artic.usda",
+    "fixture_usd": "assets/V3_blade_lever_axle.usda",
+    "mass_kg": 0.18,
+    "uniform_density_kg_m3": 641.0256410256411,
+    "volume_m3": 0.00028079999999999994,
+    "com_in_base_frame_m": [
+      0.0,
+      0.075,
+      -3.469446951953614e-18
+    ],
+    "base_frame": "pivot frame (origin on the pivot axis)",
+    "asset_origin": "centre of mass",
+    "inertia_kg_m2": [
+      [
+        0.00054,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        6.414000000000003e-05,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0004961400000000001
+      ]
+    ],
+    "compound_boxes": [
+      {
+        "name": "Lever",
+        "size_m": [
+          0.026,
+          0.18,
+          0.06
+        ],
+        "center_base_frame_m": [
+          0.0,
+          0.075,
+          -3.469446951953614e-18
+        ],
+        "mass_kg": 0.18,
+        "center_com_frame_m": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "physics_material": "bind and record the existing common runtime material; do not tune per grip or task",
+    "pivot_root_m": [
+      0.5,
+      -0.075,
+      0.026500000000000003
+    ],
+    "pivot_com_frame_m": [
+      -0.0,
+      -0.075,
+      3.469446951953614e-18
+    ],
+    "joint": {
+      "type": "revolute",
+      "lower_rad": 0.0,
+      "upper_rad": 1.0471975512,
+      "friction": 0.0,
+      "drive": null,
+      "usd_prim": "/World/envs/env_0/LoadShowcase/PivotJoint",
+      "body0": "world (env_0 origin must be zero)",
+      "rest_angle_rad": 0.0
+    },
+    "fixture": {
+      "prim": "/World/envs/env_0/LeverFixture",
+      "pedestal": {
+        "name": "Pedestal",
+        "size_m": [
+          0.06,
+          0.06,
+          0.05
+        ],
+        "center_root_m": [
+          0.392,
+          -0.075,
+          0.009500000000000001
+        ]
+      },
+      "axle": {
+        "name": "Axle",
+        "radius_m": 0.005,
+        "sides": 16,
+        "x_range_root_m": [
+          0.422,
+          0.4865
+        ],
+        "y_root_m": -0.075,
+        "z_root_m": 0.026500000000000003
+      },
+      "static": true,
+      "observed": true,
+      "note": "axle static; pedestal is now the fixed root link of the articulation (same pose/size)"
+    },
+    "frozen_plan_assets": {
+      "usd": "assets/V3_blade_lever_lever.usda",
+      "fixture_usd": "assets/V3_blade_lever_fixture.usda"
+    },
+    "articulation": {
+      "kind": "fixed_base",
+      "root_prim": "/World/envs/env_0/LoadShowcase",
+      "lever_link": "Lever",
+      "pedestal_link": "Pedestal",
+      "pivot_joint": "PivotJoint",
+      "root_joint": "RootJoint (fixed to world)",
+      "drive": null,
+      "friction": 0.0,
+      "damping": 0.0,
+      "armature": 0.0,
+      "pedestal_link_mass_kg": 1.0,
+      "amendment": "AMENDMENT_02"
+    },
+    "geometry_fingerprint": {
+      "collider_world_sha256": "8c0cab898308fea2d4ba3886b0cd94b28e97517cf700eccfa53ae610e4b2c818",
+      "frozen_collider_world_sha256": "8c0cab898308fea2d4ba3886b0cd94b28e97517cf700eccfa53ae610e4b2c818",
+      "identical": true,
+      "lever_mass_properties": {
+        "mass": 0.18000000715255737,
+        "com": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "inertia": [
+          0.000539999979082495,
+          6.413999653887004e-05,
+          0.0004961399827152491
+        ],
+        "origin_world": [
+          0.5,
+          0.0,
+          0.0265
+        ],
+        "physx": {
+          "physxRigidBody:disableGravity": "False",
+          "physxRigidBody:maxAngularVelocity": "50.0",
+          "physxRigidBody:maxDepenetrationVelocity": "1.0",
+          "physxRigidBody:maxLinearVelocity": "5.0",
+          "physxRigidBody:solverPositionIterationCount": "16",
+          "physxRigidBody:solverVelocityIterationCount": "2"
+        }
+      }
+    }
+  },
+  "placement": {
+    "frame": "Elfin robot root",
+    "root_translation_m": [
+      0.5,
+      0.0,
+      0.0265
+    ],
+    "rotation_wxyz": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "table_top_z_m": -0.0155,
+    "initial_pose": "resting on the lower joint limit (angle 0)",
+    "settle": "bind the accepted public measured rest gate; if its thresholds are still pending, do not treat a capped settle loop as accepted rest; never zero velocities to manufacture rest",
+    "articulation_root_translation_m": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "model": {
+    "id": "native_rich60c_panda",
+    "checkpoint_sha256": "bf32e48eb5de06c3ce663f44b6007e31ec841bf27e7366d318d0e98114ee690c",
+    "candidates": "one observed depth and one frozen complete native candidate/rank export for both tasks",
+    "labels": "nominal grips and success labels are never injected into model input"
+  },
+  "tasks": [
+    {
+      "id": "pivot_turn_1Nm",
+      "pivot_axis_world": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "pivot_point_com_frame_m": [
+        -0.0,
+        -0.075,
+        3.469446951953614e-18
+      ],
+      "required_torque_Nm": 1.0,
+      "safety_factor_B": 1.2,
+      "per_jaw_normal_N": 20.0,
+      "external_torque_sense": "+x about the pivot (raises the free end, away from the lower limit)",
+      "force_world_N": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "load_point_com_frame_m": [
+        -0.0,
+        -0.075,
+        3.469446951953614e-18
+      ],
+      "load_point_role": "pivot point; annotation only"
+    },
+    {
+      "id": "pivot_turn_2Nm",
+      "pivot_axis_world": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "pivot_point_com_frame_m": [
+        -0.0,
+        -0.075,
+        3.469446951953614e-18
+      ],
+      "required_torque_Nm": 2.0,
+      "safety_factor_B": 1.2,
+      "per_jaw_normal_N": 20.0,
+      "external_torque_sense": "+x about the pivot (raises the free end, away from the lower limit)",
+      "force_world_N": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "load_point_com_frame_m": [
+        -0.0,
+        -0.075,
+        3.469446951953614e-18
+      ],
+      "load_point_role": "pivot point; annotation only"
+    },
+    {
+      "id": "pivot_turn_3Nm",
+      "pivot_axis_world": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "pivot_point_com_frame_m": [
+        -0.0,
+        -0.075,
+        3.469446951953614e-18
+      ],
+      "required_torque_Nm": 3.0,
+      "safety_factor_B": 1.2,
+      "per_jaw_normal_N": 20.0,
+      "external_torque_sense": "+x about the pivot (raises the free end, away from the lower limit)",
+      "force_world_N": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "load_point_com_frame_m": [
+        -0.0,
+        -0.075,
+        3.469446951953614e-18
+      ],
+      "load_point_role": "pivot point; annotation only"
+    },
+    {
+      "id": "pivot_turn_4Nm",
+      "pivot_axis_world": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "pivot_point_com_frame_m": [
+        -0.0,
+        -0.075,
+        3.469446951953614e-18
+      ],
+      "required_torque_Nm": 4.0,
+      "safety_factor_B": 1.2,
+      "per_jaw_normal_N": 20.0,
+      "external_torque_sense": "+x about the pivot (raises the free end, away from the lower limit)",
+      "force_world_N": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "load_point_com_frame_m": [
+        -0.0,
+        -0.075,
+        3.469446951953614e-18
+      ],
+      "load_point_role": "pivot point; annotation only"
+    }
+  ],
+  "loading": {
+    "grasps": "A and every distinct B_k (at most 4), one execution each",
+    "grasp": "native approach and close on the resting lever, no lift, 1 s settle",
+    "profile": "ramp to tau_phys in 2 s, hold 2 s (figure frame at end of hold), then ramp at 1.0 N*m/s to 5.0 N*m or slip",
+    "slip_definition": "lever rotation relative to the TCP about the pivot axis exceeds 5 degrees from the pre-load reference",
+    "also_record": [
+      "absolute joint angle",
+      "TCP drift",
+      "contact forces"
+    ],
+    "runtime_integration_status": "not implemented or run this round"
+  },
+  "showcase_acceptance": {
+    "status": "proposed_extension_not_public_protocol_result",
+    "relative_translation_limit_m": 0.005,
+    "relative_angle_limit_deg": 5.0,
+    "checks": [
+      "retain public no-load success result separately",
+      "all object colliders remain off table through ramp and hold",
+      "relative object/contact-TCP translation and geodesic rotation stay within limits from unloaded reference",
+      "record both finger contacts and actual forces; position actuator limit is not measured normal force"
+    ],
+    "telemetry": [
+      "object pose/twist",
+      "measured contact TCP pose",
+      "load point/force/torque every physics step",
+      "relative slip/rotation",
+      "finger contacts and forces",
+      "arm effort/tracking error",
+      "table/object/hand contacts"
+    ]
+  },
+  "reranking": {
+    "status": "not_executed",
+    "rule": {
+      "A": "highest native-ranked candidate passing all public gates (task-agnostic)",
+      "B_k": "first in native order passing all public gates, bilateral predicted patches, pivot LP optimal, predicted capacity >= 1.2 * tau_k",
+      "fallback": "if no B_k, record fallback A for that level (R24)",
+      "tau_phys": "highest level with B_k existing, B_k != A and predicted capacity(A) < tau_k; none -> no contrast"
+    },
+    "torque_levels_Nm": [
+      1.0,
+      2.0,
+      3.0,
+      4.0
+    ],
+    "forbidden_shortcuts": [
+      "manual replacement of native top grasp",
+      "grip proximity as a substitute for learned/contact feasibility",
+      "old-gripper contact cache reused for Panda",
+      "load threshold selected from this scene's outcome"
+    ]
+  },
+  "display": {
+    "title": "Pivot-torque-conditioned grasp selection",
+    "rank_wording": "Default selection / Torque-conditioned selection",
+    "footer": "Prediction-only preflight; no physical execution"
+  },
+  "source_locks_sha256": {
+    "PANDA_BENCHMARK_PROTOCOL.json": "37290b89ed74211543510a21bbdc5b24c46b6e098cee687186f0b7a08ce1713a",
+    "PANDA_BENCHMARK_PROTOCOL.md": "ba275a870c69e67b2ecf1480d4bace98956eccec6021e37357920cd8e30a0817",
+    "ELFIN_PANDA_PROTOCOL.md": "4828d4d7ccb01d525a10ecd794d2dcc007f4a2f16a9382999c90512082bd89a4",
+    "elfin_panda_cfg.py": "95d9b93ecce26bfff11a9071cabfabd836803eb18058e19ddbaeb986f2458a74",
+    "elfin_panda_model.py": "d59e8ade9fa2e4850e190f1d7946ac22e23cdf4988bdc733f8f901fa4751d0ac",
+    "elfin_panda_controller.py": "c07182b20607a6fa59093b11ad8a4bf83fa3cbf22cf7328e94cb5d3ecbe2bdc9",
+    "software_camera_panda.py": "405f0479bb8a57470179eb61f6fa931dee293870f1212b984bbe99c07b76fab8",
+    "reference/RobotManipulationSuite-main/scripts/ycb_scene.py": "f6e4f23f78c1e72470b0cd89ca94694edeac756938f052bad7d270f5fb692c51"
+  },
+  "source_unit_note": {
+    "field": "object_rigid_body.max_angular_velocity_rad_per_s",
+    "conflict": "public JSON field name says rad/s; ycb_scene.py passes max_angular_velocity=50.0 and USD/IsaacLab schema uses deg/s",
+    "resolution": "retain source numeric value 50 in USD, interpreted as deg/s; do not convert it to 2864.79 or edit public protocol here",
+    "runtime_composed_value_verified": false,
+    "official_schema": "https://docs.omniverse.nvidia.com/kit/docs/omni_physics/107.3/dev_guide/schemas/physxschema.html"
+  },
+  "exclusions": [
+    "no training",
+    "no checkpoint changes",
+    "no public robot/protocol edits",
+    "no server run in asset build",
+    "no statistical or generalization conclusion from this showcase"
+  ],
+  "design_hypothesis": "Pivot torque capacity ~ mu*40*d + gravity; each required level selects its own B.",
+  "execution_budget": {
+    "native_forward": 1,
+    "unique_attempts": 0,
+    "geometry_variants_max": 2,
+    "do_not_select_geometry_or_candidate_using_load_outcome": true
+  },
+  "variant": "V3_blade_lever",
+  "prereg": "design_prereg.json (frozen, user approved 2026-10-26)",
+  "lp": {
+    "module": "runtime/pivot_load.py from lever V1 (unit-tested)",
+    "equilibrium": "moment about pivot axis only; other five components carried by the pivot",
+    "per_jaw_normal_sum_N": 20.0,
+    "friction_cone_edges": 8,
+    "mu": "composed PhysX material receipt (expected 0.75)",
+    "gamma_spin_m": 0.0,
+    "gamma_roll_m": 0.0,
+    "patch_representatives_per_jaw": 12,
+    "lever_gravity": "included as a moment about the pivot (about 0.132 N*m, opposing the external torque)",
+    "external_torque_sense": "+x about the pivot (raises the free end, away from the lower limit)"
+  },
+  "candidate_filter": {
+    "rule": "real-pipeline clutter_oneclick.assign_object: pad-overlay box |x|<=w/2+0.002, |y|<=pad_w/2, |z|<=pad_d/2; majority label and purity",
+    "keep": "assigned object == lever and purity >= 0.85",
+    "placement": "before the native 64-candidate budget selection via a runtime wrapper; if impossible, after, and report the loss"
+  },
+  "public_gates": {
+    "path_planner_lift_m": 0.0,
+    "unchanged": [
+      "ik",
+      "approach 0.07 m",
+      "joint clearance to table",
+      "hand vs observed cloud collision"
+    ],
+    "pool": "first 60 width-eligible pure-lever candidates in native order"
+  },
+  "roi": "native ROI centred on the observed centroid of the lever instance; model windows and all collision checks use the full observed cloud",
+  "segmentation": "simulation ground-truth instance labels stand in for the real pipeline's instance segmentation (ideal segmentation, disclosed)"
+}

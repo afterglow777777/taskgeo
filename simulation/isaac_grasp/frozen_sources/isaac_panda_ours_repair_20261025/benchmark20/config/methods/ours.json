@@ -1,0 +1,16 @@
+{
+  "method": "ours",
+  "startup_timeout_s": 600,
+  "command": [
+    "{artifact_root}/env_isaaclab/bin/python",
+    "-B",
+    "{artifact_root}/isaac_panda_ours_repair_20261025/code/ours_repaired.py",
+    "--port",
+    "{port}",
+    "--authkey-file",
+    "{authkey_file}",
+    "--out",
+    "{artifact_root}/isaac_panda_ours_repair_20261025/benchmark20/services/ours"
+  ],
+  "env": {}
+}

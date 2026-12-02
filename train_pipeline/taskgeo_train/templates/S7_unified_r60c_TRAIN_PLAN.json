@@ -1,0 +1,107 @@
+{
+  "schema": "paradigm_aligned_training_plan_v1",
+  "mode": "unified",
+  "phases": [
+    "rich60c"
+  ],
+  "index_path": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/runs/S7_unified_r60c_plan/TRAIN_INDEX.json",
+  "index_sha256": "7ef56d1cc4a3ec66ec210a07262327305706d65970471552710455ea6d4a209b",
+  "source_lock": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/SOURCE_LOCK.json",
+  "source_lock_sha256": "8022e7000e7ecd9670d830c6a230bdf6b5c3dc1d300c1c5bc85b661385274748",
+  "frozen_root": "artifacts/taskgeo_rich_contact_full_20261004_01a101bd",
+  "e60_config": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/reference_snapshot/E60_CONFIG.json",
+  "e60_config_sha256": "416e71955f4198b4d1b426387953221dbd6c37ba8a8881ef7e2d7793f2377401",
+  "output": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/runs/S7_unified_r60c_training",
+  "recipes": {
+    "rich60": {
+      "epochs": 60,
+      "start_epoch": 0,
+      "batch_size": 64,
+      "backbone_lr": 0.001,
+      "rich_heads_lr": 0.001,
+      "num_workers": 8,
+      "seed": 20261004,
+      "warmup_epochs": 0.0,
+      "min_lr_ratio": 0.01,
+      "initialization": "cold_rich_all_heads_declared_seed"
+    },
+    "rich30c": {
+      "epochs": 19,
+      "start_epoch": 11,
+      "batch_size": 128,
+      "backbone_lr": 0.0013012771983164377,
+      "rich_heads_lr": 0.0013012771983164377,
+      "num_workers": 8,
+      "seed": 20261004,
+      "warmup_epochs": 1.0,
+      "min_lr_ratio": 0.01,
+      "initialization": "continue_unified_rich60_epoch11_weights",
+      "parent_checkpoint": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/runs/S7_unified_r60_training/rich60/last.pt"
+    },
+    "rich60c": {
+      "epochs": 30,
+      "start_epoch": 30,
+      "batch_size": 128,
+      "backbone_lr": 0.0013012771983164377,
+      "rich_heads_lr": 0.0013012771983164377,
+      "num_workers": 8,
+      "seed": 20261004,
+      "warmup_epochs": 1.0,
+      "min_lr_ratio": 0.01,
+      "initialization": "continue_unified_rich30c_final_weights",
+      "parent_checkpoint": "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/runs/S7_unified_r30c_training/rich30c/final.pt"
+    }
+  },
+  "shared": {
+    "n_queries": 1024,
+    "amp": true,
+    "weight_decay": 0.0001,
+    "gradient_clip_norm": 5.0,
+    "drop_last": false,
+    "epoch_pairs": 0,
+    "persistent_workers": false,
+    "checkpoint_selection": "fixed_last_complete_epoch",
+    "validation_selection_use": false
+  },
+  "loss_weights": {
+    "keep": 1.0,
+    "obs_off": 1.0,
+    "surf": 1.0,
+    "q_off": 1.0,
+    "normal": 1.0,
+    "contact": 1.0,
+    "candidate": 1.0
+  },
+  "margin_scales": [
+    0.4,
+    1.0,
+    0.002,
+    1.0,
+    0.01
+  ],
+  "update_comparison": {
+    "rich60c": {
+      "new_steps_per_epoch": 2467,
+      "new_total_updates": 74010,
+      "reference_recipe": "repaired310/formal60 single-stage rich, 60 full epochs, batch 64"
+    }
+  },
+  "adapter_sources": {
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/inference/__init__.py": "d3c16bd96342ddb5733d2381de7074901ce4aa06aa6cfce65effc3027301deab",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/inference/batch.py": "dce9723966ed24538e3d8ff7dd3a6b2183aa57ad26b08c77f5f6021dd434f8bd",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/inference/predictor.py": "b1609088edd03c86b16ded9d99fbb005bc4272641a8563db74e0e59c4646ad1c",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/training/__init__.py": "2707d6868db8cec89c73dd495ae3f23bf431e9598ae8b0359f2392a4a28ce875",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/training/contract.py": "04c5f0b2c7d7fa4bfacdd6839144c73b1b83ab192a839f0ca270ad3d9c072376",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/training/dataset.py": "7ea3d97a720b5c6fe23801a04b730c8581483de63d44ccee2493bdabf2559799",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/training/finalize.py": "aca1fd773d6147fc6986f77f48c914bfcea308028c743ce94b4a6284ae469bcf",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/training/frozen.py": "9da1fcf530a9240db17360cec20b12bc00dd22059e482b26ac74daf34c7b6066",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/training/launch_training.py": "d8c1f72cda1cbe06bc30a10c1477279e2a22b47213d27154378d3101d71fb515",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/training/prepare_plan.py": "199022b70cb225355444c13ed20a3d4c79bb0c2a3eea619d4caa5ce486a34998",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/training/run_stage.py": "62fc18bd42f26d2a8145d7fe706ea82fb1ac1edbbd1811250bc1af7f0c1dffb6",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/labels/tip_labels.py": "5bf609f56dcbc023c34d0f7456320c930bdbfdb3952ed1ac4d106c3c9c4811d0",
+    "artifacts/taskgeo_push_press_physics_20261008_01a101bd/paradigm_aligned_20261014/generation/reference.py": "e26ea58ddcc2c2c5beb64b1e6b7e46dd20130928856a58557ad9102dfb808c82"
+  },
+  "selection_use": false,
+  "public_results_use": false,
+  "frozen_grasp_checkpoints_are_reference_only": true
+}

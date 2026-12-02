@@ -1,0 +1,99 @@
+{
+  "geometry_status": "design_specified",
+  "device": "reBot B601-RS rectangular gripper fingers, improved design",
+  "drawing": "GRP-RS-RECT-01, dated 2026-11-06, schematic, not a machining drawing",
+  "design_authorization": "User supplied drawing and name gripper_cheap on 2026-11-07",
+  "geometry_provenance": "Values transcribed from the drawing's core parameter table and verified against the 1:1 vector views. Stroke, mass, link6 offset and drive come from reBot public data. Working opening, pad, finger, approach and friction are design values based on the PGI 20x30 pad. Normal force and body outline are assumptions to be measured after assembly.",
+  "finger_z_bounds_m": [-0.045, 0.015],
+  "body_boxes_m": [
+    [[-0.085, -0.022, -0.075], [0.085, 0.022, -0.045]],
+    [[-0.040, -0.030, -0.130], [0.040, 0.030, -0.075]]
+  ],
+  "gripper": {
+    "name": "gripper_cheap",
+    "min_gap_mm": 5.0,
+    "max_gap_mm": 90.0,
+    "stroke_mm": 85.0,
+    "max_normal_force_per_finger_N": 20.0,
+    "pad_width_mm": 20.0,
+    "pad_depth_mm": 30.0,
+    "finger_thickness_mm": 15.0,
+    "finger_width_mm": 20.0,
+    "finger_length_mm": 45.0,
+    "body_width_mm": 170.0,
+    "body_height_mm": 85.0,
+    "body_length_mm": 60.0,
+    "approach_distance_mm": 50.0,
+    "opening_clearance_mm": 1.5,
+    "pad_compliance_mm": 0.15,
+    "protection_margin_mm": 0.4,
+    "mechanical_total_stroke_mm": 100.0,
+    "operating_gap_note": "5-90 mm is the drawing's model working opening. stroke_mm=85 is the span of this interval, required by the generator schema. The mechanical total stroke is about 100 mm (50 mm per finger).",
+    "finger_proxy_note": "Total x envelope 15 mm = 2 mm silicone pad + 13 mm finger body. Planner z [-45,+15] mm is the 60 mm straight finger, origin at the pad centre. finger_length_mm=45 is the generator positive-z endpoint, not the total length. The 4x4 outer tip chamfer and the R1 pad edge are ignored, which is conservative.",
+    "body_proxy_note": "body_boxes_m are the two outline boxes from the drawing: 170x44x30 rail seat including the moving carriages (z -45..-75) and 80x60x55 motor box (z -75..-130). body_width/length/height are the bounding box of both. The body outline is marked as an assumption on the drawing."
+  },
+  "physics": {
+    "friction_coefficient": 0.6,
+    "normal_force_per_finger_N": 20.0,
+    "mass_mode": "uniform_density",
+    "total_mass_kg": 0.1,
+    "density_kg_m3": 1200.0,
+    "gravity_m_s2": [0.0, 0.0, -9.81],
+    "external_force_N": [0.0, 0.0, 0.0],
+    "external_torque_about_com_Nm": [0.0, 0.0, 0.0],
+    "load_safety_factor": 2.0,
+    "friction_cone_sides": 12,
+    "mass_mc_samples": 20000,
+    "note": "mu=0.6 and 20 N/side are the drawing's model inputs. The drawing lists mu randomisation 0.4-0.9 for simulation; certificates use the nominal 0.6. The 20 N normal force is marked as an assumption and must be measured after assembly."
+  },
+  "sampling": {
+    "task": "pinch",
+    "gap_mode": "stratified",
+    "gap_strata": 12,
+    "template_prior": "balanced",
+    "prior_mix_uniform": 0.5,
+    "mixed_surface_probability": 0.35,
+    "random_rigid_transform": true,
+    "view_pixels": 96,
+    "contact_core_v1": true,
+    "seed_b_max_pad_width_ratio": 1.875,
+    "step_bin_cycle": ["low", "low", "medium", "high"]
+  },
+  "pad_material": {
+    "name": "silicone_2mm_on_finger_body",
+    "note": "Material name specifies fabrication; analytic certificates retain the frozen nominal elastic-contact model and do not certify silicone force or compliance."
+  },
+  "printed_pads": {
+    "contact_width_mm": 20.0,
+    "contact_length_mm": 30.0,
+    "silicone_thickness_mm": 2.0,
+    "finger_body_thickness_mm": 13.0,
+    "total_thickness_per_side_mm": 15.0,
+    "pad_front_edge_radius_mm": 1.0,
+    "outer_tip_chamfer_mm": 4.0,
+    "quantity_each": 2
+  },
+  "simulation_proxy": {"finger_mass_kg": 0.05, "body_mass_kg": 0.8, "finger_speed_m_s": 0.04},
+  "deployment_notes": {
+    "gripper_mass_kg": 0.8,
+    "link6_to_gripper_seat_mm": 166.21,
+    "gripper_seat_to_pad_centre_mm": "to be measured",
+    "drive": "gear m1 16T with two racks",
+    "mu_randomisation_range": [0.4, 0.9]
+  },
+  "planner": {
+    "width_margin_m": 0.0015,
+    "min_width_m": 0.0065,
+    "voxel_m": 0.001,
+    "seed_voxel_m": 0.008,
+    "depths_m": [0.0075, 0.015],
+    "n_points": 300,
+    "n_angles": 6,
+    "max_candidates": 256,
+    "budget": 64,
+    "evidence_voxel_m": 0.00225,
+    "pregrasp_veto_depth_m": 0.00225,
+    "pregrasp_veto_points": 3
+  },
+  "margin_scales": [0.6, 1.0, 0.00225, 1.0, 0.01125]
+}
