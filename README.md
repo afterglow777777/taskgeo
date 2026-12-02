@@ -27,20 +27,29 @@ The demo captures a simulated depth observation of one box, plans with the publi
 
 ## Generate data
 
-Prepare and verify a workspace using the [training instructions](train_pipeline/README.md). From the repository root, point `RUN` to the workspace prepared in the training guide and generate the grasp and fingertip labels:
+From the repository root, create a fresh Platform 1 workspace and check its configuration.
 
 ```bash
 cd train_pipeline
 RUN=../../taskgeo-run
+python -B example_gripper_cheap.py "$RUN"
+python -B -m taskgeo_train verify "$RUN" config
+```
+
+Set up CUDA and the workspace inputs using the [training guide](train_pipeline/README.md). Then generate and verify the grasp and fingertip labels.
+
+```bash
 python -B -m taskgeo_train run "$RUN" --stage generate --foreground
 python -B -m taskgeo_train verify "$RUN" data
 ```
 
 ## Train a model
 
-From `train_pipeline`, use the same workspace after the data checks pass:
+From the repository root, use the same workspace after the data checks pass.
 
 ```bash
+cd train_pipeline
+RUN=../../taskgeo-run
 python -B -m taskgeo_train run "$RUN" --stage train --foreground
 python -B -m taskgeo_train verify "$RUN" model
 ```
@@ -49,7 +58,21 @@ The final checkpoint path and verification results are in `$RUN/RUN_SUMMARY.json
 
 ## Test and evaluate
 
-- **Inference on a saved point cloud.** The [grasp planner guide](deploy_inference/README.md) has commands for Panda and the two hardware profiles. Supply the matching checkpoint and gripper JSON for each hardware profile.
-- **Fingertip parser tests.** From the repository root, run `(cd simulation/push_press && python -B -m unittest discover -s tests -v)`.
-- **Published evaluation records.** Recompute simulation results with `python -B simulation/summarize.py taskgeo-artifacts/sim/data/evaluation`. See the module instructions for [PyBullet grasping](simulation/pybullet_grasp/README.md), [Isaac grasping](simulation/isaac_grasp/README.md), [pushing and pressing](simulation/push_press/README.md) and [workspace task constraints](simulation/task_constraints/README.md) for the corresponding runtime and benchmark inputs.
-- **Physical grasping and decluttering.** See the [hardware adapter guide](real_robot/README.md) for the separate robot setup.
+From the repository root, run offline grasp planning on the downloaded point-cloud example. The command prints the number of ranked candidates and the selected TCP pose.
+
+```bash
+SIM=taskgeo-artifacts/sim
+python -B deploy_inference/examples/quickstart.py --planner panda --device cpu \
+  --checkpoint "$SIM/sim.pt" --calibration "$SIM/calibration.pt" \
+  --panda-mesh-dir "$SIM/assets/panda_collision/inference" \
+  --observation "$SIM/assets/fixtures/grasp_observation.npz"
+```
+
+Run the fingertip parser tests and recompute the PyBullet grasping and push/press summaries from the published records.
+
+```bash
+(cd simulation/push_press && python -B -m unittest discover -s tests -v)
+python -B simulation/summarize.py taskgeo-artifacts/sim/data/evaluation
+```
+
+See the [grasp planner guide](deploy_inference/README.md) for the two hardware checkpoints and the [hardware adapter guide](real_robot/README.md) for physical execution. Each simulation module lists the environment and inputs for a benchmark run. [PyBullet grasping](simulation/pybullet_grasp/README.md) · [Isaac grasping](simulation/isaac_grasp/README.md) · [Pushing and pressing](simulation/push_press/README.md) · [Workspace task constraints](simulation/task_constraints/README.md)
